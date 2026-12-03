@@ -26,7 +26,7 @@ def test_cursor_format_is_json_with_additional_context():
     res = run_hook("--format", "cursor")
     out = json.loads(res.stdout)
     assert out["continue"] is True
-    assert "rubber-duck" in out["additional_context"]
+    assert "boris" in out["additional_context"]
 
 
 def test_auto_detects_cursor_payload():

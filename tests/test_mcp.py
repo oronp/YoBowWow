@@ -29,11 +29,11 @@ def test_lists_exactly_three_tools():
 def test_list_avatars():
     result = call("list_avatars")
     assert not result.is_error
-    assert "rubber-duck · 🦆 Rubber Duck:" in text(result)
+    assert "boris · 🔨 Boris:" in text(result)
 
 
 def test_get_avatar_and_unknown():
-    assert "## Stance" in text(call("get_avatar", {"slug": "patient-mentor"}))
+    assert "## Stance" in text(call("get_avatar", {"slug": "explainer"}))
     missing = call("get_avatar", {"slug": "nope"})
     assert missing.is_error
     assert "Known slugs" in text(missing)
@@ -62,7 +62,7 @@ def test_create_avatar_rejects_invalid_and_duplicate():
     assert bad.is_error
     dup = call(
         "create_avatar",
-        {"name": "Rubber Duck", "when_to_use": "y", "stance": "z", "voice": "v", "cares_about": ["a"]},
+        {"name": "Boris", "when_to_use": "y", "stance": "z", "voice": "v", "cares_about": ["a"]},
     )
     assert dup.is_error
     assert "already exists" in text(dup)

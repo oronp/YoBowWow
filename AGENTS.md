@@ -7,7 +7,7 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 - `make run`: API and built UI on http://localhost:8000
 - `make dev`: API with reload on :8000; also run `cd web && npm run dev` for the UI on :5173 (proxies `/api`)
 - `make test`: pytest, plus the UI type-check, build and lint. Run it before committing.
-- `make reset-db`: back to the 4 starter avatars (`data/avatars.db` is local and gitignored)
+- `make reset-db`: back to the 5 starter avatars (`data/avatars.db` is local and gitignored)
 
 ## Layout
 - `avatar_store/`: the only code that touches SQLite. Models (pydantic), CRUD (`repo.py`), seed data, `render.py` (avatar → prompt text).

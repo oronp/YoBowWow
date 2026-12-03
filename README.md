@@ -17,7 +17,7 @@ make run     # UI and API on http://localhost:8000
 make test    # Python tests, plus a type-check, build and lint of the UI
 ```
 
-The first run creates `data/avatars.db` and seeds it with four starter avatars. `make reset-db` puts it back to that state.
+The first run creates `data/avatars.db` and seeds it with five starter avatars. `make reset-db` puts it back to that state.
 
 ### Use it in Cursor
 
@@ -38,9 +38,9 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 |---|---|
 | "Is the login in shop/auth.py safe?" | Announces 🛡️ Security Reviewer and lists findings by severity |
 | "ok, and are the tests fine for that?" | Stays on the same avatar without announcing it again |
-| "Explain like I'm new: what is an f-string?" | One line: "Switching to 🌱 Patient Mentor…" |
-| "Use the Rubber Duck. The bulk discount in shop/cart.py sometimes doesn't apply" | Asks you questions instead of handing you the fix |
-| …then "is shop/auth.py safe?" | Still Rubber Duck: an avatar you named stays pinned |
+| "Explain like I'm 10: what is an f-string?" | One line: "Switching to 🧸 Explainer…" |
+| "Use Boris. The bulk discount in shop/cart.py sometimes doesn't apply" | Fixes it with almost no words around the code |
+| …then "is shop/auth.py safe?" | Still Boris: an avatar you named stays pinned |
 | "Write a haiku celebrating our release" | Answers plainly and offers once to create a new avatar (e.g. "Release Bard") |
 | "yes, save it" | Calls `create_avatar`; the avatar appears in the UI marked *created by the agent* |
 | Edit an avatar's voice in the UI, then ask again | The next answer uses the new voice; nothing needs a restart |
@@ -90,7 +90,7 @@ In a scripted Claude Code run (`claude -p` in `demo/`), the hook injected the in
 
 Every profile the agent receives ends with a guardrail: the avatar shapes perspective and style, never correctness or safety, and the user's explicit instructions always win. The UI's **Show what the agent sees** button shows that exact text.
 
-The four starter avatars are deliberately not all job titles: 🛡️ Security Reviewer, 🚀 Pragmatic Shipper, 🌱 Patient Mentor and 🦆 Rubber Duck (Socratic: it asks rather than answers).
+The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (findings by severity), 🐞 Bug Fixer (a short, plain explanation, then the fix; a quick fix and a long-term fix for hard bugs), 🧸 Explainer (explains it as if to a 10-year-old), 🔭 Researcher (searches online until the answer is solid, with sources) and 🔨 Boris (says little, asks only to clarify, just codes).
 
 ### Behaviour rules (`demo/AVATAR_RULES.md`)
 

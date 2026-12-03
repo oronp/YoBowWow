@@ -14,5 +14,5 @@ test:
 	uv run pytest -q
 	cd web && npm run build && npm run lint
 
-reset-db:  ## back to the 4 starter avatars
+reset-db:  ## back to the 5 starter avatars
 	rm -f data/avatars.db data/avatars.db-wal data/avatars.db-shm
