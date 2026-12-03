@@ -7,6 +7,52 @@ There are two surfaces and no separate chat app:
 1. **The avatar library UI**, where you create, view, edit and compare avatars.
 2. **The coding agent's own chat**, where the server picks an avatar for every message, keeps it, switches when the topic clearly changes, and the agent offers to create a new one when nothing fits.
 
+## For AI coding agents: how to run it
+
+If you are a coding agent asked to run, test or try this project, follow this. Work from the repo root unless a step says otherwise. Your environment decides how far you can get, so pick the level you need and say plainly which one you reached.
+
+**1. Install (once).** Needs [uv](https://docs.astral.sh/uv/) and Node 20 or later:
+
+```bash
+make setup   # uv sync, then npm install and build the UI in web/
+```
+
+**2. Run the tests.** No server, model or login needed; this is the check to run before committing:
+
+```bash
+make test    # pytest, then the UI build and lint
+```
+
+Some tests are skipped on purpose (they need a live Kev or live Claude), and tests that call a model skip themselves when `CI` is set.
+
+**3. Run the app.** `make run` serves the API and the built UI on http://localhost:8000 and **never exits**, so start it in the background (or with a short timeout that moves it to the background) instead of waiting for it. Then check it is up:
+
+```bash
+make run &
+curl -s http://localhost:8000/api/avatars   # a JSON list with the 5 starter avatars
+```
+
+The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it to the 5 starters. Stop the server when you are done.
+
+**4. Saving an avatar** (UI, API or MCP `create_avatar`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in, the save is refused with a 503. To skip the review on a throwaway machine: `echo "AVATARS_GUARDRAILS=off" >> .env`.
+
+**5. Avatar routing (optional).** Picking an avatar for a message needs the Kev-0.8B model server. `make decider-setup` (once) **downloads about 1.7 GB**, so don't run it unless the task needs routing. Then `make up` runs the API and Kev together, or run `make run` and `make decider` in two background processes. Without Kev, `POST /api/resolve` answers 503 and the prompt hook reports it and lets the prompt through with no avatar. Everything else still works.
+
+**6. Try it as an agent.** The workspace that has the rules, hook and MCP config wired is `demo/`, not the repo root: `cd demo && claude`. The hook only adds an avatar while `make run` and `make decider` are up. To check routing without a chat, call the endpoint the hook calls:
+
+```bash
+curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
+  -H 'X-Avatar-User: demo' \
+  -d '{"message": "Is the login in shop/auth.py safe?", "session_id": "try-1"}'
+```
+
+**Pitfalls**
+
+- Ports: API on 8000, Kev on 8008, Vite dev server on 5173 (`make dev` plus `cd web && npm run dev`, only for UI work).
+- Settings come from the environment, then `.env` (see `.env.example`). Edits to `.env` apply without a restart.
+- `data/avatars.db` and `.kev/` are local and gitignored. Don't commit them.
+- For how to change the code, see `AGENTS.md`.
+
 ## For the reviewer: what was built, why, and how to check it
 
 ### What the assignment asked, and where it lives
