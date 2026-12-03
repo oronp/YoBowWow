@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 import guardrails
 from avatar_store import Avatar, AvatarCreate, AvatarExistsError, AvatarUpdate, User, repo
@@ -14,6 +14,8 @@ from avatar_store.identity import agent_user
 from avatar_store.models import Username
 from avatar_store.render import render_profile
 from guardrails import GuardrailError
+from selector import Resolution
+from selector.session import render_context, resolve_turn
 
 app = FastAPI(title="Avatars", version="1.0.0")
 
@@ -117,6 +119,26 @@ def update_avatar(slug: str, patch: AvatarUpdate, user: RequiredUser) -> Avatar:
     if avatar is None:
         raise HTTPException(status_code=404, detail=f"No avatar with slug '{slug}'")
     return avatar
+
+
+class ResolveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=1, description="The user's message, exactly as submitted.")
+    session_id: str | None = Field(default=None, description="The agent's conversation id; none: stateless.")
+
+
+class ResolveResponse(Resolution):
+    context: str = Field(description="The text the prompt hook adds to the agent's context.")
+
+
+@app.post("/api/resolve", response_model=ResolveResponse)
+def resolve_message(data: ResolveRequest, user: RequiredUser) -> ResolveResponse:
+    """Which avatar answers this message (called by the prompt hook). 503 when the router can't answer."""
+    result = resolve_turn(data.message, data.session_id, user)
+    if result.status == "fallback":
+        raise HTTPException(status_code=503, detail=result.reason)
+    return ResolveResponse(**result.model_dump(), context=render_context(result))
 
 
 _DIST = REPO_ROOT / "web" / "dist"

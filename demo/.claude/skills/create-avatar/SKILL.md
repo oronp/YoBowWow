@@ -1,6 +1,6 @@
 ---
 name: create-avatar
-description: Build a new avatar together with the user when none in the library fits (resolve_avatar returned none_fits) or when the user asks for a new one. Drafts it in the chat, refines it with the user, and saves it with create_avatar only after they agree.
+description: Build a new avatar together with the user when none in the library fits (the hook added an <avatar-none> block) or when the user asks for a new one. Drafts it in the chat, refines it with the user, and saves it with create_avatar only after they agree.
 ---
 
 # Create an avatar with the user
@@ -26,7 +26,7 @@ Write it from what the user is asking and how they talk, not from a generic temp
 | `example_opening` | One sample first line, to anchor the voice. |
 
 ## 3. Check it against the library
-Use the `index` from `resolve_avatar` (or `list_avatars`):
+Use the avatar list in the `<avatar-none>` block (or `list_avatars`):
 - If an existing avatar already covers these requests, suggest that one instead of a new one.
 - `when_to_use` must not overlap another avatar's line. If it does, narrow it.
 - `ignores` is not empty.
@@ -35,7 +35,7 @@ Use the `index` from `resolve_avatar` (or `list_avatars`):
 Show the draft compactly (name with emoji, when-to-use, two lines of stance and voice, the lists) and ask: "Save it?". Apply the user's changes and show it again if they changed a lot.
 
 ## 5. Save only on a clear yes to the draft
-- **Yes** (as drafted or with changes): call `create_avatar` with the fields, then answer the original message as the new avatar, announcing it in one line. It appears in the avatar UI marked *created by the agent*, and `resolve_avatar` can pick it from the next message on.
+- **Yes** (as drafted or with changes): call `create_avatar` with the fields, then answer the original message as the new avatar, announcing it in one line. It appears in the avatar UI marked *created by the agent*, and the server can pick it from the next message on.
 - **No**: answer plainly with no avatar, and don't offer again for this topic in this conversation.
 - A yes to the idea, before any draft was shown, is not a yes to a draft: show the draft first.
 - Never call `create_avatar` without the user's explicit agreement.

@@ -5,7 +5,7 @@ People want their coding assistant to take a **stance**: a way of seeing the pro
 There are two surfaces and no separate chat app:
 
 1. **The avatar library UI**, where you create, view, edit and compare avatars.
-2. **The coding agent's own chat**, where the agent picks an avatar on every message, keeps it, switches when the topic clearly changes, and offers to create a new one when nothing fits.
+2. **The coding agent's own chat**, where the server picks an avatar for every message, keeps it, switches when the topic clearly changes, and the agent offers to create a new one when nothing fits.
 
 ## Run it on a laptop
 
@@ -19,6 +19,8 @@ make test    # Python tests, plus a type-check, build and lint of the UI
 
 The first run creates `data/avatars.db` and seeds it with five starter avatars. `make reset-db` puts it back to that state.
 
+While you use the coding agent, keep `make run` and `make decider` (see [The avatar router](#the-avatar-router-kev)) running: the agent's prompt hook asks the server for the avatar on every message.
+
 ### Guardrails on new avatars (needs Claude Code, or turn them off)
 
 Every new avatar, and every edit of an avatar's text, is reviewed by Claude (Haiku 5.5) before it is saved. The review uses the Claude Code login on your machine (`claude -p`), so no API key is needed if Claude Code is installed and logged in. Without it, saving an avatar is refused with a message that says how to turn the review off:
@@ -29,16 +31,16 @@ echo "AVATARS_GUARDRAILS=off" >> .env   # skip the Claude review (exact-name and
 
 This switch exists only so the project runs on any laptop for this assignment. A real product would call the Anthropic API with its own key and keep the review always on.
 
-### Optional: let the server choose the avatar (Kev)
+### The avatar router (Kev)
 
-By default the coding agent picks the avatar itself. To have a local decision model pick it on every message (see [How the avatar is chosen](#how-the-avatar-is-chosen-selector)):
+The server picks the avatar for every message with a local decision model (see [How the avatar is chosen](#how-the-avatar-is-chosen-selector)):
 
 ```bash
 make decider-setup   # one time: clones Kev 1.0 into .kev/ and downloads Kev-0.8B (~1.7 GB)
 make decider         # serves it on http://127.0.0.1:8008; leave it running
 ```
 
-No API key is needed. Settings go in `.env` (see `.env.example`). Without the server, everything still works: the agent picks, as before.
+No API key is needed. Settings go in `.env` (see `.env.example`). Without it, or without `make run`, the prompt hook reports an error on every message and the agent answers with no avatar. The UI and the MCP tools still work.
 
 ### Users (pretend)
 
@@ -56,7 +58,7 @@ What this deliberately isn't: authentication. Anyone can pick any name. A real p
 ### Use it in Cursor
 
 1. Open the **`demo/` folder** (not the repo root) as a Cursor workspace.
-2. In **Cursor Settings → MCP**, enable the `avatars` server. It should list 4 tools.
+2. In **Cursor Settings → MCP**, enable the `avatars` server. It should list 3 tools.
 3. Open a new Agent chat and try the prompts below.
 4. Optional: in the **Output** panel, pick **Hooks** to see the `beforeSubmitPrompt` hook run.
 
@@ -72,6 +74,7 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 |---|---|
 | "Is the login in shop/auth.py safe?" | Announces 🛡️ Security Reviewer and lists findings by severity |
 | "ok, and are the tests fine for that?" | Stays on the same avatar without announcing it again |
+| "thanks!" | Same avatar, no switch and no offer to create one (a first-message "hi" gets no avatar at all) |
 | "Explain like I'm 10: what is an f-string?" | One line: "Switching to 🧸 Explainer…" |
 | "Use Boris. The bulk discount in shop/cart.py sometimes doesn't apply" | Fixes it with almost no words around the code |
 | …then "is shop/auth.py safe?" | Still Boris: an avatar you named stays pinned |
@@ -79,22 +82,23 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 | "yes, save it" | Calls `create_avatar`; the avatar appears in your UI library marked *created by your agent* |
 | Set `AVATARS_USER` to another name in `.env`, then ask for release notes | That user doesn't have the new avatar: the agent offers to create one again. Sign in as each user in the UI to see two libraries |
 | Edit an avatar's voice in the UI, then ask again | The next answer uses the new voice; nothing needs a restart |
-| Stop `make decider`, then ask something new | Same behaviour: `resolve_avatar` returns `fallback` and the agent picks from the index |
+| Stop `make decider` (or `make run`), then ask something new | The hook's error says which one isn't answering; the reply comes with no avatar |
 
 ## How it works
 
 ```
-                    data/avatars.db  (SQLite, one table, seeded)
+                 data/avatars.db  (SQLite: avatars, users, agent sessions; seeded)
                               ▲
-              avatar_store/  (models, CRUD, seed, render-to-prompt)
-          ▲                   ▲                         ▲
-   app/ (FastAPI)       mcp_server/ (stdio)       hooks/avatar_context.py
-   /api + built UI      resolve/list/get/create   avatar index before every message
-          ▲                   ▲  └─ selector/ ──► Kev on :8008 (optional, HTTP)
-       web/ (React)     Cursor / Claude Code      .cursor/hooks.json / .claude/settings.json
+          avatar_store/  (models, CRUD, sessions, seed, render-to-prompt)
+              ▲                                         ▲
+   app/ (FastAPI): /api + built UI                mcp_server/ (stdio)
+   POST /api/resolve ─► selector/ ─► Kev :8008    list / get / create
+       ▲          ▲                                     ▲
+  web/ (React)    └──── hooks/avatar_context.py ◄── Cursor / Claude Code
+                        (every user message)        (.cursor/hooks.json / .claude/settings.json)
 ```
 
-The UI, the MCP server and the hook all import the same `avatar_store` package and read the same file. None of them calls another over HTTP, so the agent keeps working even when the UI isn't running. The only HTTP call is from `selector/` to the optional Kev server.
+The API and the MCP server import the same `avatar_store` package and read the same file. The prompt hook is the one HTTP client: it sends each user message to `POST /api/resolve`, so avatars are picked only while `make run` is up. The MCP tools work without it. The server's only outgoing HTTP call is from `selector/` to Kev.
 
 ### How the agent actually gets avatar data
 
@@ -103,25 +107,30 @@ An MCP server on its own changes nothing, because it only adds tools the agent m
 | Layer | Cursor | Claude Code | Job |
 |---|---|---|---|
 | Always-loaded instructions | `.cursor/rules/avatars.mdc` (`alwaysApply: true`) | `CLAUDE.md` → `@AVATAR_RULES.md` | Rules for picking, pinning, switching, announcing and creating avatars |
-| Prompt hook | `beforeSubmitPrompt` → `additional_context` | `UserPromptSubmit` → stdout | Puts the current avatar index (slug and when-to-use line) in context before **every** message, so new or edited avatars are seen right away |
-| MCP tools | `.cursor/mcp.json` | `.mcp.json` | `resolve_avatar` (picks the avatar for each message), `list_avatars` (index), `get_avatar` (full profile), `create_avatar` (only after the user agrees in chat) |
+| Prompt hook | `beforeSubmitPrompt` → `additional_context` | `UserPromptSubmit` → stdout | Sends **every** user message, exactly as written, with the conversation id to `POST /api/resolve`, and adds the server's answer: the chosen avatar's profile (`<avatar>`), or the index and the create-avatar step when nothing fits (`<avatar-none>`). No model writes the routing input, and no tool call is needed |
+| MCP tools | `.cursor/mcp.json` | `.mcp.json` | `list_avatars` (index), `get_avatar` (full profile), `create_avatar` (only after the user agrees in chat) |
 | Skill | `.claude/skills/create-avatar` (Cursor reads `.claude/skills` too) | same | How to draft a new avatar with the user and save it only on a yes |
 
-**A caveat about Cursor.** Claude Code's `UserPromptSubmit` context injection is documented and reliable. Cursor's `beforeSubmitPrompt` officially only returns `continue` and `user_message`. Recent Cursor versions also accept `additional_context`, but that isn't documented. So in Cursor the always-apply rule is what guarantees the behaviour. It tells the agent to call `list_avatars` whenever the index isn't already in context. The hook is an optimisation: when it works, that tool call isn't needed. The hook never blocks a prompt; on any error it exits 0 and adds nothing.
+**A caveat about Cursor.** Claude Code's `UserPromptSubmit` context injection is documented. Cursor's `beforeSubmitPrompt` officially only returns `continue` and `user_message`. Recent Cursor versions also accept `additional_context`, but that isn't documented: a Cursor version that ignores it gives the agent no avatar block, and the agent answers with no avatar.
 
-In a scripted Claude Code run (`claude -p` in `demo/`, with Kev running), the agent called `resolve_avatar` before every answer. It stayed on 🛡️ Security Reviewer for the follow-up, switched to 🧸 Explainer with a one-line notice, and for the haiku used the `create-avatar` skill to show a full draft. It saved the avatar only after "yes", and the next release-notes request was routed to the new avatar.
+The hook never blocks a prompt. When the server can't answer (not running, or Kev down), Claude Code gets a non-blocking error (exit 1, the reason on stderr) and Cursor gets `{"continue": true}`, with the reason in its Hooks output.
 
 ### How the avatar is chosen (`selector/`)
 
-`resolve_avatar(message, current_slug, pinned)` is a small LangGraph graph: **load → keep / switch / none / fallback**.
+Every user message reaches `POST /api/resolve` (`selector/session.py`), then a small LangGraph graph: **load → kind → keep / no avatar, or route → keep / switch / none**, with **fallback** whenever Kev doesn't answer.
 
-- **Pinned** (the user named the avatar): kept, with no model call.
-- Otherwise **one call to Kev-0.8B**, a local decision model: a single multiple-choice question whose options are every avatar's `when_to_use` plus "none fits". It returns a probability per option in about 75 ms with five avatars. Its cost grows with the number of avatars (about 300 ms at 20).
-- **"Switch rarely" is a threshold in code**: another avatar must beat the current one by at least `AVATARS_SWITCH_MARGIN` (0.15). Leaving the current avatar for "none" is a switch too, so it needs the same margin on top of the none threshold. Kev sees one message, not the conversation, and a short follow-up like "and the tests?" can look like it fits nothing.
+- **Session state**: per conversation (Claude Code `session_id`, Cursor `conversation_id`) and user, the server keeps the avatar it answers as, whether it is pinned, and the last two user messages (the `sessions` table).
+- **Pinned**: a message that names exactly one avatar, by name or slug ("use Boris", "as the security reviewer"), pins it for the conversation, with no model call. Naming another avatar re-pins; "unpin" releases it. The match is lexical, so a message that merely mentions an avatar's name pins it too.
+- Otherwise **up to two calls to Kev-0.8B**, a local decision model that answers multiple-choice questions with a probability per option, in about 75 ms each with five avatars:
+  1. **Does this message need an avatar decision?** Options: *continue* (a follow-up or a question about what was just said), *small talk* (hi, thanks, bye) or *new request*. Kev reads the message with the conversation's previous two user messages (`{message, previous_messages}`, the new message first: the other order made it follow the old topic). At or above `AVATARS_STAY_THRESHOLD` (0.60) for continue + small talk, the current avatar stays, or, with none yet, the agent answers plainly. A conversation's first message can't continue anything, so there only small talk counts.
+  2. **Which avatar?** Only for new requests: every avatar's `when_to_use` plus "none fits", from the message alone. Its cost grows with the number of avatars (about 300 ms at 20).
+- **"Switch rarely" is a threshold in code**: another avatar must beat the current one by at least `AVATARS_SWITCH_MARGIN` (0.15). Leaving the current avatar for "none" is a switch too, so it needs the same margin on top of the none threshold: a follow-up the first question missed can look like it fits nothing on its own.
 - **None fits** when p(none) ≥ `AVATARS_NONE_THRESHOLD` (0.40). The server never drafts the new avatar: it tells the agent to build one with the user through the `create-avatar` skill.
-- **Fallback**: if Kev isn't running, times out or errors, the tool returns the index and the agent picks with the same rules as before.
+- **No fallback to the agent**: if Kev isn't running, times out or errors, `/api/resolve` answers 503, the hook reports it, and the agent answers with no avatar.
 
 Why Kev-0.8B: on 73 labelled messages (`tests/test_selector_kev.py`) it picked the right avatar for 41 of 45 coding messages, caught all 12 off-topic ones and handled 15 of 16 follow-ups. Laya, Julia-1 and embedding similarity were tried first and did clearly worse when asked the same way. Known limits: near-tied cases (a bug that sounds like a question) can go either way, and an off-topic request in the middle of a conversation can stay on the current avatar.
+
+How the first question does (`tests/test_selector_kev.py`, `CONVERSATIONS`): on the messages its threshold was chosen on, 22 of 23 follow-ups, 9 of 9 small talk and 9 of 13 new requests mid-conversation came out right; on messages written afterwards, 5 of 8, 6 of 6 and 8 of 8. Kev is sure about small talk (0.65 to 0.96) but not about follow-ups (0.35 to 0.62), so most follow-ups are still kept by the switch margin. Off-topic requests in the middle of a coding conversation ("Write a recipe for vegan lasagna" after a Python question) often stay on a coding avatar. A new request takes both calls: p50 about 140 ms, p95 about 220 ms.
 
 ### Guardrails on saving avatars (`guardrails/`)
 
@@ -155,8 +164,8 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 
 ### Behaviour rules (`demo/AVATAR_RULES.md`)
 
-1. **The user names an avatar:** it is pinned until the user says otherwise, and the agent never overrides it.
-2. **The agent picked it:** it stays by default. `resolve_avatar` switches only past the margin above; without Kev, the agent asks itself one question: does this *clearly* belong to a different avatar? A follow-up or an ambiguous message keeps the current one.
+1. **The user names an avatar:** the server pins it until the user names another one or says "unpin", and the agent never overrides it.
+2. **The server picked it:** it stays by default, and switches only past the margin above. A follow-up or an ambiguous message keeps the current one.
 3. **On a switch:** the agent says so in one line, and the user can refuse.
 4. **Announcements:** the agent names the avatar on first use and on a switch only.
 5. **Nothing fits:** the agent offers a new avatar once and drafts it with the user through the `create-avatar` skill. If the user declines, it answers plainly and doesn't ask again for that topic.
@@ -164,7 +173,6 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 ## What I left out (on purpose)
 
 - **Deleting avatars.** v1 is create, inspect and edit. Deleting something an agent may be pinned to mid-conversation needs an archive state.
-- **Server-side session state.** Which avatar is pinned, and which topics were declined, lives in the conversation itself. The agent already holds that context, and Cursor and Claude Code expose different session ids. `resolve_avatar` is stateless: the agent passes the current avatar and whether it is pinned.
 - **Server-side drafting of new avatars.** The user and their agent write it together; the server only says that nothing fits.
 - **Starting Kev automatically.** It is one explicit process (`make decider`) you can see and stop.
 - **Real authentication.** Users are pretend (a name, no password); see [Users](#users-pretend). Everything still runs on one machine with one SQLite file.
@@ -173,12 +181,12 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 ## Repo layout
 
 ```
-avatar_store/   models (pydantic), SQLite CRUD, seed data, render-to-prompt
-app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, /api/users, /api/agent, serves web/dist
+avatar_store/   models (pydantic), SQLite CRUD, agent sessions, seed data, render-to-prompt
+app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, /api/users, /api/agent, /api/resolve, serves web/dist
 mcp_server/     MCP server (official Python SDK v2, stdio)
-selector/       resolve_avatar logic: LangGraph graph, thresholds, Kev client (System One API over HTTP)
+selector/       avatar routing for /api/resolve: per-conversation sessions, pins, LangGraph graph, thresholds, Kev client
 guardrails/     checks before an avatar is saved: local near-copy checks, then a Claude review (claude -p)
-hooks/          prompt hook (Claude Code text / Cursor JSON)
+hooks/          prompt hook: sends each user message to /api/resolve (Claude Code text / Cursor JSON)
 bin/            self-locating launchers used by the agent configs (avatars-mcp, avatar-hook)
 web/            React + Vite + TypeScript UI
 demo/           the workspace to open in Cursor / Claude Code: rules, hooks, MCP config, sample shop app

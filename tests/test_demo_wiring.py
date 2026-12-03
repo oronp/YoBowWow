@@ -15,9 +15,10 @@ def test_cursor_rule_matches_shared_rules():
     assert body == (DEMO / "AVATAR_RULES.md").read_text(encoding="utf-8")
 
 
-def test_rules_route_through_resolve_avatar_and_the_skill():
+def test_rules_follow_the_hooks_avatar_block_and_the_skill():
     rules = (DEMO / "AVATAR_RULES.md").read_text(encoding="utf-8")
-    assert "resolve_avatar" in rules
+    assert "<avatar>" in rules and "<avatar-none>" in rules and "<no-avatar>" in rules
+    assert "resolve_avatar" not in rules  # the hook routes every message; there is no such tool
     assert "create-avatar" in rules
 
 
