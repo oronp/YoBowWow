@@ -136,7 +136,7 @@ def build_graph(decider: Decider | None, settings: Settings):
                     f"'{best}' scored {probs[best]:.2f} against {confidence:.2f} for the current avatar, "
                     f"less than the switch margin ({settings.switch_margin}), so the current one stays."
                 )
-        return {"result": _use(avatar, reason, confidence, switched=False)}
+        return {"result": _use(avatar, reason, confidence, switched=False, user=state.get("user"))}
 
     def switch(state: SelectionState) -> SelectionState:
         probs = state["probs"]
@@ -147,7 +147,7 @@ def build_graph(decider: Decider | None, settings: Settings):
             reason = f"Best fit for this message ({probs[best]:.2f})."
         else:
             reason = f"Clearly a better fit than '{current}' ({probs[best]:.2f} against {probs[current]:.2f})."
-        return {"result": _use(avatar, reason, probs[best], switched=current is not None)}
+        return {"result": _use(avatar, reason, probs[best], switched=current is not None, user=state.get("user"))}
 
     def none(state: SelectionState) -> SelectionState:
         probs = state.get("probs")
@@ -202,11 +202,11 @@ def _best(state: SelectionState) -> str:
     return max((a.slug for a in state["avatars"]), key=lambda slug: probs[slug])
 
 
-def _use(avatar: Avatar, reason: str, confidence: float | None, switched: bool) -> Resolution:
+def _use(avatar: Avatar, reason: str, confidence: float | None, switched: bool, user: str | None) -> Resolution:
     return Resolution(
         status="use",
         slug=avatar.slug,
-        profile=render_profile(avatar),
+        profile=render_profile(avatar, repo.list_memories(avatar.slug, user)),  # the user's notes: never cached
         reason=reason,
         confidence=None if confidence is None else round(confidence, 4),
         switched=switched,

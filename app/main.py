@@ -13,6 +13,7 @@ from avatar_store import (
     AvatarCreate,
     AvatarExistsError,
     AvatarUpdate,
+    Memory,
     NotArchivedError,
     SharedAvatarError,
     User,
@@ -104,7 +105,21 @@ def get_avatar(slug: str, user: OptionalUser = None) -> Avatar:
 @app.get("/api/avatars/{slug}/prompt")
 def get_avatar_prompt(slug: str, user: OptionalUser = None) -> dict[str, str]:
     """Exactly what the agent receives from get_avatar, so the UI can show it."""
-    return {"prompt": render_profile(_get_or_404(slug, user))}
+    return {"prompt": render_profile(_get_or_404(slug, user), repo.list_memories(slug, user))}
+
+
+@app.get("/api/avatars/{slug}/memories", response_model=list[Memory])
+def list_memories(slug: str, user: OptionalUser = None) -> list[Memory]:
+    """The notes this user's feedback left on the avatar (saved by the agent), oldest first."""
+    _get_or_404(slug, user)
+    return repo.list_memories(slug, user)
+
+
+@app.delete("/api/avatars/{slug}/memories/{memory_id}", status_code=204)
+def forget_memory(slug: str, memory_id: int, user: RequiredUser) -> Response:
+    if repo.forget_memory(memory_id, user, slug=slug) is None:
+        raise HTTPException(status_code=404, detail=f"No note #{memory_id} on '{slug}'")
+    return Response(status_code=204)
 
 
 @app.post("/api/avatars", response_model=Avatar, status_code=201)

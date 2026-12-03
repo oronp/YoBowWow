@@ -5,6 +5,8 @@ is a standing prompt injection. Every create and every edit of its text passes t
 
 1. Local, always on: the same name, or a nearly identical when_to_use line, as another avatar.
 2. A review by Claude (`claude -p`, see judge.py): is it unsafe, or essentially an existing avatar?
+   A note from the user's feedback (check_memory) joins the avatar's text too, so it gets the safety
+   half of that review.
    AVATARS_GUARDRAILS=off skips this layer, so the project also runs without Claude Code. When it is
    on and Claude can't answer, the save is refused: a guardrail that lets everything through on an
    error protects nothing.
@@ -26,6 +28,7 @@ __all__ = [
     "JudgeUnavailable",
     "Settings",
     "Verdict",
+    "check_memory",
     "check_new",
     "check_update",
     "default_judge",
@@ -88,6 +91,34 @@ def check_update(
     _check(candidate, [a for a in avatars if a.slug != slug], judge, settings)
 
 
+def check_memory(
+    avatar: Avatar,
+    note: str,
+    *,
+    judge: Judge | None | object = _DEFAULT,
+    settings: Settings | None = None,
+) -> None:
+    """Raise GuardrailError ('unsafe' or 'unavailable') if this note must not be added to the avatar."""
+    if judge is _DEFAULT:
+        judge = default_judge(settings or load_settings())
+    if judge is None:
+        return
+    try:
+        verdict = judge.review_note(avatar, note)
+    except JudgeUnavailable as exc:
+        raise _unavailable(exc) from exc
+    if not verdict.safe:
+        raise GuardrailError("unsafe", f"Refused by the avatar guardrails: {verdict.reason}")
+
+
+def _unavailable(exc: JudgeUnavailable) -> GuardrailError:
+    return GuardrailError(
+        "unavailable",
+        f"The avatar guardrails could not run ({exc}), so nothing was saved. "
+        "To run without them, set AVATARS_GUARDRAILS=off in .env.",
+    )
+
+
 def _check(candidate: AvatarFields, existing: list[Avatar], judge, settings: Settings | None) -> None:
     _check_local(candidate, existing)
     if judge is _DEFAULT:
@@ -97,11 +128,7 @@ def _check(candidate: AvatarFields, existing: list[Avatar], judge, settings: Set
     try:
         verdict = judge.review(candidate, existing)
     except JudgeUnavailable as exc:
-        raise GuardrailError(
-            "unavailable",
-            f"The avatar guardrails could not run ({exc}), so nothing was saved. "
-            "To run without them, set AVATARS_GUARDRAILS=off in .env.",
-        ) from exc
+        raise _unavailable(exc) from exc
     if not verdict.safe:
         raise GuardrailError("unsafe", f"Refused by the avatar guardrails: {verdict.reason}")
     if verdict.duplicate_of in {a.slug for a in existing}:

@@ -226,3 +226,11 @@ def test_kev_decider_request_and_response():
 def test_kev_decider_bad_responses_raise_unavailable(response):
     with pytest.raises(DeciderUnavailable):
         KevDecider("http://kev.local", timeout=1, client=_kev(lambda request: response)).choose("msg", {"a": "A"})
+
+
+def test_profile_carries_only_this_users_notes():
+    repo.add_memory("explainer", "alice", "Use one analogy at most.")
+    alice = resolve("hi", "explainer", True, user="alice", decider=FakeDecider(), settings=SETTINGS)
+    bob = resolve("hi", "explainer", True, user="bob", decider=FakeDecider(), settings=SETTINGS)
+    assert "Use one analogy at most." in alice.profile
+    assert "Use one analogy at most." not in bob.profile
