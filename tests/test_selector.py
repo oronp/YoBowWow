@@ -200,17 +200,11 @@ def test_default_decider_follows_the_env(monkeypatch):
 
 
 def _kev(handler):
-    """An httpx.post replacement that answers with handler instead of the network."""
-    transport = httpx.MockTransport(handler)
-
-    def post(url, **kwargs):
-        with httpx.Client(transport=transport) as client:
-            return client.post(url, **kwargs)
-
-    return post
+    """An httpx client that answers with handler instead of the network."""
+    return httpx.Client(transport=httpx.MockTransport(handler))
 
 
-def test_kev_decider_request_and_response(monkeypatch):
+def test_kev_decider_request_and_response():
     seen = {}
 
     def handler(request):
@@ -218,9 +212,7 @@ def test_kev_decider_request_and_response(monkeypatch):
         seen["body"] = request.read()
         return httpx.Response(200, json={"answers": {"q": {"probabilities": {"a": 0.25, "b": 0.75}}}})
 
-    post = _kev(handler)
-    monkeypatch.setattr(httpx, "post", post)
-    probs = KevDecider("http://kev.local/", timeout=1).choose("msg", {"a": "A", "b": "B"})
+    probs = KevDecider("http://kev.local/", timeout=1, client=_kev(handler)).choose("msg", {"a": "A", "b": "B"})
     assert probs == {"a": 0.25, "b": 0.75}
     assert seen["url"] == "http://kev.local/v1/systemone"
     body = seen["body"].replace(b" ", b"")
@@ -231,8 +223,6 @@ def test_kev_decider_request_and_response(monkeypatch):
     "response",
     [httpx.Response(500, text="boom"), httpx.Response(200, json={"answers": {}}), httpx.Response(200, text="not json")],
 )
-def test_kev_decider_bad_responses_raise_unavailable(monkeypatch, response):
-    post = _kev(lambda request: response)
-    monkeypatch.setattr(httpx, "post", post)
+def test_kev_decider_bad_responses_raise_unavailable(response):
     with pytest.raises(DeciderUnavailable):
-        KevDecider("http://kev.local", timeout=1).choose("msg", {"a": "A"})
+        KevDecider("http://kev.local", timeout=1, client=_kev(lambda request: response)).choose("msg", {"a": "A"})

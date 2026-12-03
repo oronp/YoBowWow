@@ -80,7 +80,7 @@ You need [uv](https://docs.astral.sh/uv/) and Node 20 or later. Cursor is needed
 
 | Level | Commands | What you can check | Cost |
 |---|---|---|---|
-| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 129 pass; 11 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
+| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 143 pass; 11 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
 | **2. The UI** | `make setup` then `make run`, open http://localhost:8000 | Create, view, edit and compare avatars; users; the exact agent prompt | No model needed. Saving an avatar needs Claude Code logged in, or `echo "AVATARS_GUARDRAILS=off" >> .env` |
 | **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (3 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one | The model download |
 
@@ -98,6 +98,7 @@ Then try the prompts in [Things to try](#things-to-try). A good five-minute path
 - **Cursor's hook context is undocumented.** Claude Code documents context injection from a prompt hook. Cursor's `beforeSubmitPrompt` officially only returns `continue` and `user_message`; recent versions also accept `additional_context`, but a version that ignores it gives the agent no avatar block, and it answers plainly. The Claude Code path is the documented one.
 - **Without `make decider`, the agent gets no avatar.** The hook reports why on every message and never blocks the prompt. The UI and the MCP tools still work.
 - **The router is not perfect.** Near-tied cases can go either way, and an off-topic request in the middle of a coding conversation can stay on the current avatar. Measured numbers are in the selector section.
+- **Another process's avatar save can take up to `AVATARS_CACHE_TTL` seconds (2 by default) to show in the API.** Saves made through the API itself show at once. See [Caching](#caching-and-the-database).
 - **Guardrails need Claude Code on your machine**, or the `AVATARS_GUARDRAILS=off` switch above. That switch exists only so the project runs on any laptop; a real product would call the Anthropic API with its own key.
 
 ## Run it on a laptop
@@ -193,6 +194,17 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 
 The API and the MCP server import the same `avatar_store` package and read the same file. The prompt hook is the one HTTP client: it sends each user message to `POST /api/resolve`, so avatars are picked only while `make run` is up. The MCP tools work without it. The server's only outgoing HTTP call is from `selector/` to Kev.
 
+### Caching and the database
+
+Every message costs a few reads, so the server avoids hitting SQLite when nothing changed:
+
+- **Avatar lists are cached per user, in each process** (`avatar_store/cache.py`, up to 1000 users, least recently used dropped first). `list_avatars` and `get_avatar` read from it; the routing graph gets the list the session already loaded instead of reading it again.
+- **How it stays correct.** A save made through `repo.py` empties the cache of the process that made it, so the UI and the API see their own writes at once. A save made by another process (the MCP server's `create_avatar`) is noticed through the `avatars_version` table: triggers change its epoch-and-counter row on every avatar insert, update and delete, and each process reads that one row at most once per `AVATARS_CACHE_TTL` seconds (2 by default, 0 to check on every message), for all users together. If it is unchanged, the cached lists are reused. A DB file replaced under a running server (`make reset-db`) gets a new epoch, so the old lists are dropped.
+- **The DB is prepared once per file**, not on every connection: `connect()` reads `PRAGMA user_version`, and only a file without the current stamp is created, migrated and seeded.
+- **Kev calls share one HTTP connection** instead of opening one per call.
+
+What isn't cached: sessions (read and written every turn), users, and Kev's answers (they depend on the message, so they'd rarely repeat).
+
 ### How the agent actually gets avatar data
 
 An MCP server on its own changes nothing, because it only adds tools the agent may or may not call. The behaviour comes from three layers:
@@ -268,13 +280,14 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 - **Deleting avatars.** v1 is create, inspect and edit. Deleting something an agent may be pinned to mid-conversation needs an archive state.
 - **Server-side drafting of new avatars.** The user and their agent write it together; the server only says that nothing fits.
 - **Starting Kev automatically.** It is one explicit process (`make decider`) you can see and stop.
+- **A cache shared between processes or hosts.** Each process keeps its own, kept honest by the version row above. That is enough for one machine; many API servers would want a shared store (Redis, say) and a real database instead of one SQLite file.
 - **Real authentication.** Users are pretend (a name, no password); see [Users](#users-pretend). Everything still runs on one machine with one SQLite file.
 - **Avatar versioning, and per-project or global libraries.** The DB path can be overridden with `AVATARS_DB`, and pointing `~/.cursor/mcp.json` at `bin/avatars-mcp` would make the library global.
 
 ## Repo layout
 
 ```
-avatar_store/   models (pydantic), SQLite CRUD, agent sessions, seed data, render-to-prompt
+avatar_store/   models (pydantic), SQLite CRUD, per-user avatar cache, agent sessions, seed data, render-to-prompt
 app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, /api/users, /api/agent, /api/resolve, serves web/dist
 mcp_server/     MCP server (official Python SDK v2, stdio)
 selector/       avatar routing for /api/resolve: per-conversation sessions, pins, LangGraph graph, thresholds, Kev client
