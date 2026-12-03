@@ -9,6 +9,9 @@ def client():
     return TestClient(app)
 
 
+ALICE = {"X-Avatar-User": "alice"}
+BOB = {"X-Avatar-User": "bob"}
+
 NEW = {
     "name": "Performance Hawk",
     "when_to_use": "Latency questions.",
@@ -35,26 +38,74 @@ def test_prompt_preview(client):
 
 
 def test_create(client):
-    res = client.post("/api/avatars", json=NEW)
+    res = client.post("/api/avatars", json=NEW, headers=ALICE)
     assert res.status_code == 201
     body = res.json()
     assert body["slug"] == "performance-hawk"
-    assert body["origin"] == "user"
-    assert client.post("/api/avatars", json=NEW).status_code == 409
+    assert body["origin"] == "user" and body["owner"] == "alice"
+    assert client.post("/api/avatars", json=NEW, headers=ALICE).status_code == 409
 
 
-def test_create_cannot_forge_origin(client):
-    assert client.post("/api/avatars", json={**NEW, "origin": "seed"}).status_code == 422
+def test_create_cannot_forge_origin_or_owner(client):
+    assert client.post("/api/avatars", json={**NEW, "origin": "seed"}, headers=ALICE).status_code == 422
+    assert client.post("/api/avatars", json={**NEW, "owner": "bob"}, headers=ALICE).status_code == 422
 
 
 def test_create_validation(client):
-    assert client.post("/api/avatars", json={**NEW, "cares_about": []}).status_code == 422
+    assert client.post("/api/avatars", json={**NEW, "cares_about": []}, headers=ALICE).status_code == 422
 
 
 def test_patch(client):
-    res = client.patch("/api/avatars/boris", json={"influence": "light"})
+    res = client.patch("/api/avatars/boris", json={"influence": "light"}, headers=ALICE)
     assert res.status_code == 200
     assert res.json()["influence"] == "light"
     assert client.get("/api/avatars/boris").json()["influence"] == "light"
-    assert client.patch("/api/avatars/missing", json={"name": "x"}).status_code == 404
-    assert client.patch("/api/avatars/boris", json={"slug": "duck"}).status_code == 422
+    assert client.patch("/api/avatars/missing", json={"name": "x"}, headers=ALICE).status_code == 404
+    assert client.patch("/api/avatars/boris", json={"slug": "duck"}, headers=ALICE).status_code == 422
+
+
+# --- pretend users ---
+
+
+def test_writes_need_a_user(client):
+    assert client.post("/api/avatars", json=NEW).status_code == 401
+    assert client.patch("/api/avatars/boris", json={"influence": "light"}).status_code == 401
+    assert client.get("/api/avatars", headers={"X-Avatar-User": "Not A Name"}).status_code == 422
+
+
+def test_each_user_sees_starters_plus_their_own(client):
+    client.post("/api/avatars", json=NEW, headers=ALICE)
+    alice = [a["slug"] for a in client.get("/api/avatars", headers=ALICE).json()]
+    bob = [a["slug"] for a in client.get("/api/avatars", headers=BOB).json()]
+    assert "performance-hawk" in alice and len(alice) == 6
+    assert "performance-hawk" not in bob and len(bob) == 5
+    assert len(client.get("/api/avatars").json()) == 5  # nobody signed in: starters only
+
+
+def test_another_users_avatar_looks_missing(client):
+    client.post("/api/avatars", json=NEW, headers=ALICE)
+    assert client.get("/api/avatars/performance-hawk", headers=BOB).status_code == 404
+    assert client.get("/api/avatars/performance-hawk/prompt", headers=BOB).status_code == 404
+    assert client.patch("/api/avatars/performance-hawk", json={"influence": "full"}, headers=BOB).status_code == 404
+    assert client.get("/api/avatars/performance-hawk", headers=ALICE).json()["influence"] == "balanced"
+
+
+def test_starters_are_shared_and_editable_by_anyone(client):
+    client.patch("/api/avatars/boris", json={"voice": "Bob's voice."}, headers=BOB)
+    assert client.get("/api/avatars/boris", headers=ALICE).json()["voice"] == "Bob's voice."
+
+
+def test_sign_up_is_idempotent_and_listed(client):
+    assert client.get("/api/users").json() == []
+    first = client.post("/api/users", json={"username": "alice"})
+    assert first.status_code == 200 and first.json()["username"] == "alice"
+    assert client.post("/api/users", json={"username": "alice"}).json() == first.json()
+    assert [u["username"] for u in client.get("/api/users").json()] == ["alice"]
+    assert client.post("/api/users", json={"username": "Alice Smith"}).status_code == 422
+
+
+def test_agent_user_is_reported(client, monkeypatch):
+    assert client.get("/api/agent").json() == {"user": "tester", "error": None}
+    monkeypatch.setenv("AVATARS_USER", "Bad Name")
+    body = client.get("/api/agent").json()
+    assert body["user"] is None and "AVATARS_USER" in body["error"]

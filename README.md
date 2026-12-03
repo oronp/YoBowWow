@@ -40,6 +40,19 @@ make decider         # serves it on http://127.0.0.1:8008; leave it running
 
 No API key is needed. Settings go in `.env` (see `.env.example`). Without the server, everything still works: the agent picks, as before.
 
+### Users (pretend)
+
+The product is meant for many people, each with their own library, so it shows how it would handle users without building a login. A user is just a name:
+
+- **In the UI**, you sign up with a username (no password) or pick an existing one. Everyone sees the five shared starter avatars, and anyone can edit them. Avatars you create, or your agent creates, are yours: other users don't see them, and to them they look like they don't exist.
+- **The coding agent** works as one user, `AVATARS_USER` in `.env` (`demo` when unset). The MCP server and the hook read it on every call, so changing that one line switches the agent to another library with no restart. The UI shows which user the agent works as.
+
+```bash
+echo "AVATARS_USER=alice" >> .env   # the agent on this machine now works from alice's library
+```
+
+What this deliberately isn't: authentication. Anyone can pick any name. A real product would sign people in and give each user a token to put in their agent's MCP config instead of a name in `.env`. One more shortcut: slugs are unique across all users, so a name someone else already used is refused as "already exists".
+
 ### Use it in Cursor
 
 1. Open the **`demo/` folder** (not the repo root) as a Cursor workspace.
@@ -63,7 +76,8 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 | "Use Boris. The bulk discount in shop/cart.py sometimes doesn't apply" | Fixes it with almost no words around the code |
 | …then "is shop/auth.py safe?" | Still Boris: an avatar you named stays pinned |
 | "Write a haiku celebrating our release" | Answers plainly and offers once to create a new avatar (e.g. "Release Bard") |
-| "yes, save it" | Calls `create_avatar`; the avatar appears in the UI marked *created by the agent* |
+| "yes, save it" | Calls `create_avatar`; the avatar appears in your UI library marked *created by your agent* |
+| Set `AVATARS_USER` to another name in `.env`, then ask for release notes | That user doesn't have the new avatar: the agent offers to create one again. Sign in as each user in the UI to see two libraries |
 | Edit an avatar's voice in the UI, then ask again | The next answer uses the new voice; nothing needs a restart |
 | Stop `make decider`, then ask something new | Same behaviour: `resolve_avatar` returns `fallback` and the agent picks from the index |
 
@@ -133,6 +147,7 @@ Haiku because this is a short classification against a fixed rubric: ~3 s per sa
 | `influence` | `light` / `balanced` / `full`: **how far** the avatar may reshape an answer, from "add emphasis" to "fully inhabit it" |
 | `example_opening` | One sample line that anchors the voice better than adjectives do |
 | `origin` | `seed` / `user` / `agent`, so avatars the agent created are visible as such |
+| `owner` | The user it belongs to, set by the server. Empty for the shared starters |
 
 Every profile the agent receives ends with a guardrail: the avatar shapes perspective and style, never correctness or safety, and the user's explicit instructions always win. The UI's **Show what the agent sees** button shows that exact text.
 
@@ -152,14 +167,14 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 - **Server-side session state.** Which avatar is pinned, and which topics were declined, lives in the conversation itself. The agent already holds that context, and Cursor and Claude Code expose different session ids. `resolve_avatar` is stateless: the agent passes the current avatar and whether it is pinned.
 - **Server-side drafting of new avatars.** The user and their agent write it together; the server only says that nothing fits.
 - **Starting Kev automatically.** It is one explicit process (`make decider`) you can see and stop.
-- **Auth and multiple users.** It is one local library per checkout.
+- **Real authentication.** Users are pretend (a name, no password); see [Users](#users-pretend). Everything still runs on one machine with one SQLite file.
 - **Avatar versioning, and per-project or global libraries.** The DB path can be overridden with `AVATARS_DB`, and pointing `~/.cursor/mcp.json` at `bin/avatars-mcp` would make the library global.
 
 ## Repo layout
 
 ```
 avatar_store/   models (pydantic), SQLite CRUD, seed data, render-to-prompt
-app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, serves web/dist
+app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, /api/users, /api/agent, serves web/dist
 mcp_server/     MCP server (official Python SDK v2, stdio)
 selector/       resolve_avatar logic: LangGraph graph, thresholds, Kev client (System One API over HTTP)
 guardrails/     checks before an avatar is saved: local near-copy checks, then a Claude review (claude -p)

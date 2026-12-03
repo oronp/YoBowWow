@@ -23,8 +23,9 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 
 ## Conventions
 - `demo/.cursor/rules/avatars.mdc` must have exactly the same body as `demo/AVATAR_RULES.md`. Edit both; `tests/test_demo_wiring.py` enforces it.
-- An avatar's slug is its identity: it is set once and never changes. `origin` (`seed` / `user` / `agent`) is set by the server, never by clients.
+- An avatar's slug is its identity: it is set once and never changes. `origin` (`seed` / `user` / `agent`) and `owner` are set by the server, never by clients.
+- Users are pretend (a name, no password). A user sees the shared starters (`owner` NULL) plus their own avatars. That rule lives only in `avatar_store/repo.py`; everything else passes the user along (API: the `X-Avatar-User` header; MCP server and hook: `AVATARS_USER`, via `avatar_store/identity.py`).
 - Adding an avatar field takes changes in five places: `models.py`, the schema in `db.py`, `render.py`, `web/src/api.ts` and `AvatarForm.tsx`, plus the seed JSON.
 - The prompt hook must never block a prompt: on any error it exits 0 with no output (Claude Code) or `{"continue": true}` (Cursor, whose hook stdout must be JSON).
-- Python ≥ 3.11 with uv; tests use a temporary DB via the `AVATARS_DB` env var, `AVATARS_DECIDER_URL` is emptied so unit tests never reach a real Kev, and `AVATARS_GUARDRAILS=off` so they never call Claude (see `tests/conftest.py`).
-- Selector settings come from the environment, then `.env` (see `.env.example`). Changing a threshold default means re-running `tests/test_selector_kev.py` against a live Kev.
+- Python ≥ 3.11 with uv; tests use a temporary DB via the `AVATARS_DB` env var, `AVATARS_DECIDER_URL` is emptied so unit tests never reach a real Kev, `AVATARS_GUARDRAILS=off` so they never call Claude, and `AVATARS_USER=tester` (see `tests/conftest.py`).
+- Settings come from the environment, then `.env` (see `.env.example`), through `avatar_store/settings.py`. It reads `.env` on every call and never copies it into `os.environ`, so the MCP server picks up an edit without a restart. Changing a threshold default means re-running `tests/test_selector_kev.py` against a live Kev.

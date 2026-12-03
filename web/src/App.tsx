@@ -1,12 +1,23 @@
+import { useState } from 'react'
+import AgentNote from './components/AgentNote.tsx'
 import AvatarDetail from './components/AvatarDetail.tsx'
 import AvatarForm from './components/AvatarForm.tsx'
 import AvatarIcon from './components/AvatarIcon.tsx'
 import AvatarList from './components/AvatarList.tsx'
 import Compare from './components/Compare.tsx'
-import { useRoute } from './router.ts'
+import SignIn from './components/SignIn.tsx'
+import { go, useRoute } from './router.ts'
+import { currentUser, rememberUser } from './user.ts'
 
 export default function App() {
   const route = useRoute()
+  const [user, setUser] = useState(currentUser)
+
+  const switchUser = (username: string | null) => {
+    rememberUser(username)
+    setUser(username)
+    if (!username) go('#/')
+  }
 
   return (
     <div className="app">
@@ -18,18 +29,29 @@ export default function App() {
             <small>Stances your coding agent can answer as</small>
           </span>
         </a>
-        <nav>
-          <a href="#/compare" className="btn ghost">Compare</a>
-          <a href="#/new" className="btn primary">+ New avatar</a>
-        </nav>
+        {user && (
+          <nav>
+            <span className="user-chip" title="Signed in (pretend: no password)">👤 {user}</span>
+            <button type="button" className="btn ghost" onClick={() => switchUser(null)}>Switch user</button>
+            <a href="#/compare" className="btn ghost">Compare</a>
+            <a href="#/new" className="btn primary">+ New avatar</a>
+          </nav>
+        )}
       </header>
-      <main>
-        {route.name === 'library' && <AvatarList />}
-        {route.name === 'new' && <AvatarForm key="new" />}
-        {route.name === 'detail' && <AvatarDetail key={route.slug} slug={route.slug} />}
-        {route.name === 'edit' && <AvatarForm key={route.slug} slug={route.slug} />}
-        {route.name === 'compare' && <Compare a={route.a} b={route.b} />}
-      </main>
+      {user ? (
+        <main key={user}>
+          <AgentNote user={user} />
+          {route.name === 'library' && <AvatarList />}
+          {route.name === 'new' && <AvatarForm key="new" />}
+          {route.name === 'detail' && <AvatarDetail key={route.slug} slug={route.slug} />}
+          {route.name === 'edit' && <AvatarForm key={route.slug} slug={route.slug} />}
+          {route.name === 'compare' && <Compare a={route.a} b={route.b} />}
+        </main>
+      ) : (
+        <main>
+          <SignIn onSignIn={switchUser} />
+        </main>
+      )}
     </div>
   )
 }

@@ -40,6 +40,19 @@ def test_auto_defaults_to_claude():
     assert res.stdout.startswith("<avatar-index")
 
 
+def test_index_is_the_configured_users_library():
+    from avatar_store import AvatarCreate, repo
+
+    repo.create_avatar(
+        AvatarCreate(name="Alice Bard", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]),
+        owner="alice",
+    )
+    alice = run_hook("--format", "claude", env={"AVATARS_USER": "alice"}).stdout
+    bob = run_hook("--format", "claude", env={"AVATARS_USER": "bob"}).stdout
+    assert "Avatars for alice" in alice and "alice-bard · " in alice
+    assert "Avatars for bob" in bob and "alice-bard" not in bob
+
+
 def test_broken_db_never_blocks(tmp_path):
     bad = tmp_path / "a-directory.db"
     bad.mkdir()

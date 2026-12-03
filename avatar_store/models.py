@@ -15,6 +15,7 @@ Origin = Literal["seed", "user", "agent"]
 SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=40)]
+Username = Annotated[str, StringConstraints(strip_whitespace=True, pattern=SLUG_PATTERN, max_length=30)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Emoji = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8)]
 WhenToUse = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -68,5 +69,13 @@ class Avatar(AvatarFields):
 
     slug: Slug
     origin: Origin
+    owner: str | None = Field(default=None, description="The user it belongs to; None for a shared starter.")
     created_at: str
     updated_at: str
+
+
+class User(BaseModel):
+    """A pretend user: just a name, no password."""
+
+    username: Username
+    created_at: str

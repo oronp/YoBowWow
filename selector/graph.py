@@ -34,6 +34,7 @@ class SelectionState(TypedDict, total=False):
     message: str
     current_slug: str | None
     pinned: bool
+    user: str | None
     avatars: list[Avatar]
     probs: dict[str, float]
     error: str
@@ -46,7 +47,7 @@ def _find(avatars: list[Avatar], slug: str | None) -> Avatar | None:
 
 def build_graph(decider: Decider | None, settings: Settings):
     def load(state: SelectionState) -> SelectionState:
-        avatars = repo.list_avatars()
+        avatars = repo.list_avatars(state.get("user"))
         current = state.get("current_slug")
         if current and _find(avatars, current) is None:
             raise UnknownAvatarError(current, [a.slug for a in avatars])

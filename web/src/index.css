@@ -127,3 +127,11 @@ textarea { resize: vertical; }
   .compare { grid-template-columns: 1fr; }
   .detail-head { flex-wrap: wrap; }
 }
+
+.user-chip { display: inline-flex; align-items: center; padding: 8px 4px; font-size: 0.92rem; font-weight: 600; }
+.agent-note { color: var(--muted); font-size: 0.85rem; margin: -12px 0 20px; }
+.agent-note.warn { color: var(--text); background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; }
+.signin { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
+.user-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.signin-row { display: flex; gap: 8px; margin-top: 4px; }
+.signin-row input { flex: 1; }

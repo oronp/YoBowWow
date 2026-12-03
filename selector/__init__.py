@@ -31,13 +31,17 @@ def resolve(
     current_slug: str | None = None,
     pinned: bool = False,
     *,
+    user: str | None = None,
     decider: Decider | None | object = _DEFAULT,
     settings: Settings | None = None,
 ) -> Resolution:
-    """Pick the avatar for one user message. Raises UnknownAvatarError for an unknown current_slug."""
+    """Pick the avatar for one user message, from the avatars this user sees.
+
+    Raises UnknownAvatarError for a current_slug the user can't see.
+    """
     settings = settings or load_settings()
     if decider is _DEFAULT:
         decider = KevDecider(settings.decider_url, settings.timeout) if settings.decider_url else None
     graph = build_graph(decider, settings)
-    state = graph.invoke({"message": message, "current_slug": current_slug or None, "pinned": pinned})
+    state = graph.invoke({"message": message, "current_slug": current_slug or None, "pinned": pinned, "user": user})
     return state["result"]

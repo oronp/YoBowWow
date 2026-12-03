@@ -2,7 +2,7 @@ import asyncio
 
 from mcp import Client
 
-from avatar_store import repo
+from avatar_store import AvatarCreate, repo
 from mcp_server.server import mcp
 
 
@@ -71,7 +71,29 @@ def test_create_avatar_marks_origin_agent():
         },
     )
     assert not result.is_error, text(result)
-    assert repo.get_avatar("release-poet").origin == "agent"
+    avatar = repo.get_avatar("release-poet", "tester")
+    assert avatar.origin == "agent" and avatar.owner == "tester"
+    assert "to tester's library" in text(result)
+
+
+def test_agent_sees_only_its_users_library(monkeypatch):
+    repo.create_avatar(
+        AvatarCreate(name="Alice Bard", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]),
+        owner="alice",
+    )
+    monkeypatch.setenv("AVATARS_USER", "alice")
+    assert "alice-bard · " in text(call("list_avatars"))
+    assert "alice-bard · " in call("resolve_avatar", {"message": "hi"}).structured_content["index"]
+    monkeypatch.setenv("AVATARS_USER", "bob")
+    assert "alice-bard" not in text(call("list_avatars"))
+    assert call("get_avatar", {"slug": "alice-bard"}).is_error
+    assert call("resolve_avatar", {"message": "hi", "current_slug": "alice-bard"}).is_error
+
+
+def test_invalid_agent_user_is_a_tool_error(monkeypatch):
+    monkeypatch.setenv("AVATARS_USER", "Not Valid")
+    result = call("list_avatars")
+    assert result.is_error and "AVATARS_USER" in text(result)
 
 
 def test_create_avatar_rejects_invalid_and_duplicate():
