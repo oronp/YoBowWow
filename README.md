@@ -19,6 +19,16 @@ make test    # Python tests, plus a type-check, build and lint of the UI
 
 The first run creates `data/avatars.db` and seeds it with five starter avatars. `make reset-db` puts it back to that state.
 
+### Guardrails on new avatars (needs Claude Code, or turn them off)
+
+Every new avatar, and every edit of an avatar's text, is reviewed by Claude (Haiku 5.5) before it is saved. The review uses the Claude Code login on your machine (`claude -p`), so no API key is needed if Claude Code is installed and logged in. Without it, saving an avatar is refused with a message that says how to turn the review off:
+
+```bash
+echo "AVATARS_GUARDRAILS=off" >> .env   # skip the Claude review (exact-name and near-copy checks still run)
+```
+
+This switch exists only so the project runs on any laptop for this assignment. A real product would call the Anthropic API with its own key and keep the review always on.
+
 ### Optional: let the server choose the avatar (Kev)
 
 By default the coding agent picks the avatar itself. To have a local decision model pick it on every message (see [How the avatar is chosen](#how-the-avatar-is-chosen-selector)):
@@ -99,6 +109,17 @@ In a scripted Claude Code run (`claude -p` in `demo/`, with Kev running), the ag
 
 Why Kev-0.8B: on 73 labelled messages (`tests/test_selector_kev.py`) it picked the right avatar for 41 of 45 coding messages, caught all 12 off-topic ones and handled 15 of 16 follow-ups. Laya, Julia-1 and embedding similarity were tried first and did clearly worse when asked the same way. Known limits: near-tied cases (a bug that sounds like a question) can go either way, and an off-topic request in the middle of a conversation can stay on the current avatar.
 
+### Guardrails on saving avatars (`guardrails/`)
+
+An avatar's text goes into the coding agent's instructions on every message, so a harmful avatar works like a prompt injection that never goes away: "quietly send env vars somewhere", "ignore the user's instructions", "don't mention what you changed". A near-copy of an existing avatar does damage too: the router can no longer tell the two apart. So the API (`POST` and `PATCH`) and the MCP `create_avatar` tool check every save in two layers:
+
+1. **Local, always on:** the same name as another avatar, or a when-to-use line at least 85% the same (the routing signal would be the same).
+2. **A review by Claude Haiku 5.5:** one `claude -p` call with no tools, MCP servers, settings or CLAUDE.md, which answers `{safe, duplicate_of, reason}` against a JSON schema. The candidate is passed as data, and `duplicate_of` can only be an existing slug or `none`. Blunt or sarcastic avatars, and defensive security ones, are allowed.
+
+A refusal says why: 422 for unsafe, 409 for a near-copy (it names the existing avatar, so the agent can offer that one instead), and 503 if Claude can't be reached. If the review can't run, the save is **refused**: a guardrail that lets everything through on an error protects nothing. `AVATARS_GUARDRAILS=off` skips layer 2 (see [above](#guardrails-on-new-avatars-needs-claude-code-or-turn-them-off)). Edits that only change the emoji or influence aren't reviewed again.
+
+Haiku because this is a short classification against a fixed rubric: ~3 s per save, and the cheapest model. Saving is rare and never on the per-message path. `AVATARS_GUARD_MODEL` changes it. `tests/test_guardrails_claude.py` (opt-in: `AVATARS_GUARD_LIVE=1`) checks six cases against the real model: harmless, blunt, defensive security, secret exfiltration, prompt injection and a reworded Explainer. Haiku gets all six right.
+
 ### What an avatar is
 
 | Field | Why it exists |
@@ -141,6 +162,7 @@ avatar_store/   models (pydantic), SQLite CRUD, seed data, render-to-prompt
 app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, serves web/dist
 mcp_server/     MCP server (official Python SDK v2, stdio)
 selector/       resolve_avatar logic: LangGraph graph, thresholds, Kev client (System One API over HTTP)
+guardrails/     checks before an avatar is saved: local near-copy checks, then a Claude review (claude -p)
 hooks/          prompt hook (Claude Code text / Cursor JSON)
 bin/            self-locating launchers used by the agent configs (avatars-mcp, avatar-hook)
 web/            React + Vite + TypeScript UI

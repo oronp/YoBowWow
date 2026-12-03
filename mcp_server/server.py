@@ -6,9 +6,11 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import ValidationError
 
+import guardrails
 import selector
 from avatar_store import AvatarCreate, AvatarExistsError, repo
 from avatar_store.render import render_index, render_profile
+from guardrails import GuardrailError
 from selector import Resolution
 
 INSTRUCTIONS = """\
@@ -21,6 +23,13 @@ what to care about and what to ignore. Answer the user as the avatar that fits.
 - create_avatar: only after the user explicitly agreed in chat to save a new avatar."""
 
 mcp = MCPServer("avatars", instructions=INSTRUCTIONS)
+
+# What the agent should do after create_avatar is refused by the guardrails.
+REFUSED_NEXT = {
+    "duplicate": "Not saved. Offer the user that existing avatar instead (or editing it in the avatar UI).",
+    "unsafe": "Not saved. Tell the user why in one line, and don't reword the draft to get past the check.",
+    "unavailable": "Not saved. Tell the user why in one line.",
+}
 
 
 @mcp.tool()
@@ -83,6 +92,7 @@ def create_avatar(
 
     ONLY call this after the user explicitly agreed in the chat to create this avatar
     (after you proposed it because no existing avatar fit). Never call it on your own.
+    The server refuses avatars that are unsafe or nearly the same as an existing one; the error says why.
 
     Args:
         name: Short display name, e.g. "Performance Hawk".
@@ -107,9 +117,12 @@ def create_avatar(
             emoji=emoji,
             example_opening=example_opening,
         )
+        guardrails.check_new(data)
         avatar = repo.create_avatar(data, origin="agent")
     except ValidationError as exc:
         raise ToolError(f"Invalid avatar: {exc}") from exc
+    except GuardrailError as exc:
+        raise ToolError(f"{exc} {REFUSED_NEXT[exc.kind]}") from exc
     except AvatarExistsError as exc:
         raise ToolError(f"{exc} Use get_avatar('{exc.slug}') or pick another name.") from exc
     return f"Saved avatar '{avatar.slug}'. It is now visible in the avatar UI.\n\n" + render_profile(avatar)
