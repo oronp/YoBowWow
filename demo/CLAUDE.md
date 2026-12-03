@@ -1,0 +1,1 @@
+@AVATAR_RULES.md

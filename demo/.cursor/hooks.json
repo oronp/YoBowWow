@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "../bin/avatar-hook --format cursor",
+        "timeout": 15
+      }
+    ]
+  }
+}

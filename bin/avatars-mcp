@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the avatars MCP server (stdio) from this repo's uv environment, whatever the caller's cwd.
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"  # GUI apps may lack the shell PATH
+exec uv run --quiet --directory "$REPO" python -m mcp_server
