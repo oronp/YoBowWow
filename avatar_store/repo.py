@@ -21,7 +21,7 @@ from avatar_store.cache import DEFAULT_TTL, AvatarCache
 from avatar_store.db import connect, db_path
 from pydantic import TypeAdapter
 
-from avatar_store.models import MAX_MEMORIES, Avatar, AvatarCreate, AvatarUpdate, Memory, Note, Origin, User
+from avatar_store.models import MAX_MEMORIES, USERNAMES, Avatar, AvatarCreate, AvatarUpdate, Memory, Note, Origin, User
 from avatar_store.settings import setting
 
 _LIST_FIELDS = ("cares_about", "ignores")
@@ -143,8 +143,6 @@ def insert_avatar(conn: sqlite3.Connection, data: AvatarCreate, origin: Origin, 
 def create_avatar(data: AvatarCreate, origin: Origin = "user", owner: str | None = None) -> Avatar:
     """Save a new avatar. With an owner, only that user sees it; without one, it is shared like a starter."""
     with connect() as conn:
-        if owner is not None:
-            _insert_user(conn, owner)
         avatar = insert_avatar(conn, data, origin, owner)
     _cache.invalidate(str(db_path()))
     return avatar
@@ -232,7 +230,6 @@ def add_memory(slug: str, user: str, note: str) -> Memory | None:
         (count,) = conn.execute("SELECT COUNT(*) FROM memories WHERE username = ? AND slug = ?", (user, slug)).fetchone()
         if count >= MAX_MEMORIES:
             raise MemoryFullError(slug)
-        _insert_user(conn, user)
         cursor = conn.execute(
             "INSERT INTO memories (username, slug, note, created_at) VALUES (?, ?, ?, ?)", (user, slug, note, _now())
         )
@@ -254,18 +251,8 @@ def forget_memory(memory_id: int, user: str, slug: str | None = None) -> Memory 
 
 
 def list_users() -> list[User]:
+    """The roster, in its own order. Names a DB kept from before the roster (free sign-up) are left out."""
+    placeholders = ", ".join("?" for _ in USERNAMES)
     with connect() as conn:
-        rows = conn.execute("SELECT * FROM users ORDER BY created_at, rowid").fetchall()
-    return [User(**dict(r)) for r in rows]
-
-
-def ensure_user(username: str) -> User:
-    """Sign up or sign in: there is no password, so both are the same call."""
-    with connect() as conn:
-        return _insert_user(conn, username)
-
-
-def _insert_user(conn: sqlite3.Connection, username: str) -> User:
-    conn.execute("INSERT OR IGNORE INTO users (username, created_at) VALUES (?, ?)", (username, _now()))
-    row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-    return User(**dict(row))
+        rows = conn.execute(f"SELECT * FROM users WHERE username IN ({placeholders})", USERNAMES).fetchall()
+    return sorted((User(**dict(r)) for r in rows), key=lambda u: USERNAMES.index(u.username))

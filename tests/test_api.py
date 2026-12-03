@@ -71,6 +71,7 @@ def test_writes_need_a_user(client):
     assert client.post("/api/avatars", json=NEW).status_code == 401
     assert client.patch("/api/avatars/boris", json={"influence": "light"}).status_code == 401
     assert client.get("/api/avatars", headers={"X-Avatar-User": "Not A Name"}).status_code == 422
+    assert client.get("/api/avatars", headers={"X-Avatar-User": "carol"}).status_code == 422  # not on the roster
 
 
 def test_each_user_sees_starters_plus_their_own(client):
@@ -95,17 +96,13 @@ def test_starters_are_shared_and_editable_by_anyone(client):
     assert client.get("/api/avatars/boris", headers=ALICE).json()["voice"] == "Bob's voice."
 
 
-def test_sign_up_is_idempotent_and_listed(client):
-    assert client.get("/api/users").json() == []
-    first = client.post("/api/users", json={"username": "alice"})
-    assert first.status_code == 200 and first.json()["username"] == "alice"
-    assert client.post("/api/users", json={"username": "alice"}).json() == first.json()
-    assert [u["username"] for u in client.get("/api/users").json()] == ["alice"]
-    assert client.post("/api/users", json={"username": "Alice Smith"}).status_code == 422
+def test_users_are_a_fixed_roster_with_no_sign_up(client):
+    assert [u["username"] for u in client.get("/api/users").json()] == ["checker", "alice", "bob"]
+    assert client.post("/api/users", json={"username": "carol"}).status_code == 405
 
 
 def test_agent_user_is_reported(client, monkeypatch):
-    assert client.get("/api/agent").json() == {"user": "tester", "error": None}
+    assert client.get("/api/agent").json() == {"user": "checker", "error": None}
     monkeypatch.setenv("AVATARS_USER", "Bad Name")
     body = client.get("/api/agent").json()
     assert body["user"] is None and "AVATARS_USER" in body["error"]

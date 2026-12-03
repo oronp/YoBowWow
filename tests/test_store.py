@@ -102,17 +102,15 @@ def test_only_the_owner_can_update_and_starters_are_shared():
     assert repo.get_avatar("boris", "alice").voice == "Bob was here."
 
 
-def test_creating_an_owned_avatar_signs_the_owner_up():
-    assert repo.list_users() == []
-    repo.create_avatar(AvatarCreate(**NEW), origin="agent", owner="bob")
-    assert [u.username for u in repo.list_users()] == ["bob"]
+def test_the_user_roster_is_fixed_and_seeded():
+    assert [u.username for u in repo.list_users()] == ["checker", "alice", "bob"]
 
 
-def test_ensure_user_is_idempotent():
-    first = repo.ensure_user("alice")
-    assert repo.ensure_user("alice") == first
-    repo.ensure_user("bob")
-    assert [u.username for u in repo.list_users()] == ["alice", "bob"]
+def test_users_from_before_the_roster_are_not_listed(isolated_db):
+    repo.list_users()  # prepares the DB
+    with sqlite3.connect(isolated_db) as conn:
+        conn.execute("INSERT INTO users (username, created_at) VALUES ('oron', '2026-01-01T00:00:00+00:00')")
+    assert [u.username for u in repo.list_users()] == ["checker", "alice", "bob"]
 
 
 def test_db_from_before_users_gets_an_owner_column(isolated_db):
@@ -184,13 +182,14 @@ def test_delete_clears_sessions_pointing_at_it():
 
 
 def test_agent_user(monkeypatch, tmp_path):
-    assert agent_user() == "tester"
+    assert agent_user() == "checker"
     monkeypatch.delenv("AVATARS_USER")
     monkeypatch.setattr("avatar_store.settings.REPO_ROOT", tmp_path)  # no .env there
-    assert agent_user() == "demo"
-    monkeypatch.setenv("AVATARS_USER", "Bad Name")
-    with pytest.raises(ValueError, match="AVATARS_USER"):
-        agent_user()
+    assert agent_user() == "checker"
+    for name in ("Bad Name", "carol"):
+        monkeypatch.setenv("AVATARS_USER", name)
+        with pytest.raises(ValueError, match="AVATARS_USER .* not one of the users: checker, alice, bob"):
+            agent_user()
 
 
 def test_agent_user_follows_env_file_edits_without_a_restart(monkeypatch, tmp_path):

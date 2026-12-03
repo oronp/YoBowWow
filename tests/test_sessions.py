@@ -27,7 +27,7 @@ class FakeDecider:
         return {option: self.probs.get(option, 0.0) for option in criteria}
 
 
-def turn(message, decider, session="s1", user="tester"):
+def turn(message, decider, session="s1", user="checker"):
     return resolve_turn(message, session, user, decider=decider, settings=SETTINGS)
 
 
@@ -45,7 +45,7 @@ def test_first_call_sees_the_message_then_up_to_two_previous_ones():
 
 def test_current_avatar_is_remembered_and_kept_within_the_margin():
     turn("add a button", FakeDecider(boris=0.9))
-    assert get_session("tester", "s1").current_slug == "boris"
+    assert get_session("checker", "s1").current_slug == "boris"
     result = turn("hmm", FakeDecider(explainer=0.5, boris=0.4))  # wins by less than 0.15
     assert result.slug == "boris" and result.switched is False
     result = turn("what is a closure?", FakeDecider(explainer=0.8, boris=0.1))
@@ -57,7 +57,7 @@ def test_naming_an_avatar_pins_it_without_a_model_call():
     result = turn("Use Boris for this one", decider)
     assert result.status == "use" and result.slug == "boris" and decider.states == decider.routed == []
     assert turn("what is a closure?", decider).slug == "boris"  # still pinned
-    session = get_session("tester", "s1")
+    session = get_session("checker", "s1")
     assert session.pinned and session.current_slug == "boris"
 
 
@@ -71,7 +71,7 @@ def test_unpin_lets_the_router_pick_again():
     turn("use boris", FakeDecider())
     result = turn("unpin, what is a closure?", FakeDecider(explainer=0.9))
     assert result.slug == "explainer" and result.switched is True
-    assert get_session("tester", "s1").pinned is False
+    assert get_session("checker", "s1").pinned is False
 
 
 def test_named_avatar_needs_exactly_one_whole_word_match():
@@ -87,14 +87,14 @@ def test_none_fits_clears_the_current_avatar():
     turn("add a button", FakeDecider(boris=0.9))
     result = turn("write me a haiku", FakeDecider(none_fits=0.9))
     assert result.status == "none_fits" and "<avatar-none>" in render_context(result)
-    assert get_session("tester", "s1").current_slug is None
+    assert get_session("checker", "s1").current_slug is None
 
 
 def test_fallback_keeps_the_saved_avatar():
     turn("add a button", FakeDecider(boris=0.9))
     result = turn("and tests", None)  # no router configured
     assert result.status == "fallback"
-    session = get_session("tester", "s1")
+    session = get_session("checker", "s1")
     assert session.current_slug == "boris" and session.recent_messages == ["add a button", "and tests"]
 
 
@@ -109,14 +109,14 @@ def test_a_deleted_or_hidden_current_avatar_is_forgotten():
 def test_an_archived_pinned_avatar_is_forgotten():
     repo.create_avatar(
         AvatarCreate(name="Release Poet", when_to_use="Release notes.", stance="s", voice="v", cares_about=["c"]),
-        owner="tester",
+        owner="checker",
     )
     turn("use the release poet", FakeDecider())
-    assert get_session("tester", "s1").current_slug == "release-poet"
-    repo.set_archived("release-poet", "tester", archived=True)
+    assert get_session("checker", "s1").current_slug == "release-poet"
+    repo.set_archived("release-poet", "checker", archived=True)
     result = turn("add a button", FakeDecider(boris=0.9))
     assert result.slug == "boris" and result.switched is False
-    session = get_session("tester", "s1")
+    session = get_session("checker", "s1")
     assert session.current_slug == "boris" and session.pinned is False
 
 
@@ -130,10 +130,10 @@ def test_no_session_id_is_stateless():
 def test_follow_up_keeps_the_avatar_and_small_talk_alone_gets_none():
     turn("add a button", FakeDecider(boris=0.9))
     assert turn("explain more", FakeDecider(stay=0.8, explainer=0.9)).slug == "boris"
-    assert get_session("tester", "s1").current_slug == "boris"
+    assert get_session("checker", "s1").current_slug == "boris"
     hello = turn("hi", FakeDecider(stay=0.9), session="s2")
     assert hello.status == "no_avatar" and render_context(hello).startswith("<no-avatar>")
-    assert get_session("tester", "s2").current_slug is None
+    assert get_session("checker", "s2").current_slug is None
 
 
 def test_use_context_carries_the_profile():

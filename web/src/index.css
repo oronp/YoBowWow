@@ -146,5 +146,3 @@ textarea { resize: vertical; }
 .agent-note.warn { color: var(--text); background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; }
 .signin { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
 .user-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.signin-row { display: flex; gap: 8px; margin-top: 4px; }
-.signin-row input { flex: 1; }

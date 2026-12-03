@@ -87,7 +87,6 @@ export const api = {
   forgetMemory: (slug: string, id: number) =>
     request<void>(`/api/avatars/${slug}/memories/${id}`, { method: 'DELETE' }),
   users: () => request<User[]>('/api/users'),
-  signUp: (username: string) => request<User>('/api/users', { method: 'POST', body: JSON.stringify({ username }) }),
   agentUser: () => request<AgentUser>('/api/agent'),
 }
 

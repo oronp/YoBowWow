@@ -46,6 +46,7 @@ def _guard_error(exc: GuardrailError) -> HTTPException:
 
 
 # Pretend users: the UI sends the signed-in name in a header. It identifies, it doesn't authenticate.
+# A name outside the roster (models.Username) is refused with a 422.
 OptionalUser = Annotated[Username | None, Header(alias="X-Avatar-User")]
 
 
@@ -58,12 +59,6 @@ def _required_user(user: OptionalUser = None) -> str:
 RequiredUser = Annotated[str, Depends(_required_user)]
 
 
-class SignUp(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    username: Username
-
-
 def _get_or_404(slug: str, user: str | None) -> Avatar:
     avatar = repo.get_avatar(slug, user)
     if avatar is None:
@@ -73,13 +68,8 @@ def _get_or_404(slug: str, user: str | None) -> Avatar:
 
 @app.get("/api/users", response_model=list[User])
 def list_users() -> list[User]:
+    """The closed roster of pretend users. There is no sign-up."""
     return repo.list_users()
-
-
-@app.post("/api/users", response_model=User)
-def sign_up(data: SignUp) -> User:
-    """Sign up or sign in (no password): returns the user, creating it the first time."""
-    return repo.ensure_user(data.username)
 
 
 @app.get("/api/agent")
