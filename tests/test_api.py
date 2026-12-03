@@ -178,3 +178,18 @@ def test_resolve_without_a_router_is_503(client):
 
 def test_resolve_rejects_an_empty_message(client):
     assert client.post("/api/resolve", json={"message": ""}, headers=ALICE).status_code == 422
+
+
+def test_memories_list_forget_and_prompt(client):
+    from avatar_store import repo
+
+    memory = repo.add_memory("boris", "alice", "Skip the closing summary.")
+    listed = client.get("/api/avatars/boris/memories", headers=ALICE).json()
+    assert [m["note"] for m in listed] == ["Skip the closing summary."]
+    assert client.get("/api/avatars/boris/memories", headers=BOB).json() == []
+    assert client.get("/api/avatars/missing/memories", headers=ALICE).status_code == 404
+    assert "Skip the closing summary." in client.get("/api/avatars/boris/prompt", headers=ALICE).json()["prompt"]
+    assert client.delete(f"/api/avatars/boris/memories/{memory.id}", headers=BOB).status_code == 404
+    assert client.delete(f"/api/avatars/explainer/memories/{memory.id}", headers=ALICE).status_code == 404
+    assert client.delete(f"/api/avatars/boris/memories/{memory.id}", headers=ALICE).status_code == 204
+    assert client.get("/api/avatars/boris/memories", headers=ALICE).json() == []

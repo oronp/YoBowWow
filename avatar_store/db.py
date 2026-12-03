@@ -1,4 +1,4 @@
-"""SQLite connection and schema. One file: avatars, the (pretend) users who own them, and agent sessions."""
+"""SQLite connection and schema. One file: avatars, the (pretend) users who own them, their notes on avatars, and agent sessions."""
 
 import os
 import sqlite3
@@ -48,6 +48,21 @@ CREATE TABLE IF NOT EXISTS sessions (
 )
 """
 
+# What one user's feedback taught one avatar (see repo.add_memory). Per user: notes on a shared starter
+# change it only for the user who left them. Not cached: notes don't touch the avatars table.
+MEMORIES_SCHEMA = (
+    """
+CREATE TABLE IF NOT EXISTS memories (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    username   TEXT NOT NULL,
+    slug       TEXT NOT NULL,
+    note       TEXT NOT NULL,
+    created_at TEXT NOT NULL
+)
+""",
+    "CREATE INDEX IF NOT EXISTS memories_user_slug ON memories (username, slug)",
+)
+
 # What readers use to notice that avatars changed, in any process (see avatar_store/cache.py). The epoch is
 # random per DB file, so a file replaced under a running server (make reset-db) never matches the old one.
 VERSION_SCHEMA = """
@@ -70,7 +85,7 @@ BEGIN UPDATE avatars_version SET version = version + 1; END
 
 # Stamped in the file (PRAGMA user_version) once everything above exists, so connect() only reads it.
 # Raise it when the schema changes: every DB then gets prepared again, once.
-SCHEMA_VERSION = 2  # 2: archived_at
+SCHEMA_VERSION = 3  # 2: archived_at, 3: memories
 
 
 def db_path() -> Path:
@@ -100,6 +115,8 @@ def _prepare(conn: sqlite3.Connection) -> None:
     conn.execute(USERS_SCHEMA)
     conn.execute(SCHEMA)
     conn.execute(SESSIONS_SCHEMA)
+    for statement in MEMORIES_SCHEMA:
+        conn.execute(statement)
     _add_owner_column(conn)
     _add_archived_column(conn)
     conn.execute(VERSION_SCHEMA)

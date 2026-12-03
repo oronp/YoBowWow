@@ -25,6 +25,10 @@ Point = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 CaresAbout = Annotated[list[Point], Field(min_length=1, max_length=8)]
 Ignores = Annotated[list[Point], Field(max_length=8)]
 ExampleOpening = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+# Notes one user can keep on one avatar. Past this, fold them into the avatar or forget some.
+MAX_MEMORIES = 12
 
 
 class AvatarFields(BaseModel):
@@ -79,4 +83,13 @@ class User(BaseModel):
     """A pretend user: just a name, no password."""
 
     username: Username
+    created_at: str
+
+
+class Memory(BaseModel):
+    """A note one user's feedback left on one avatar. It refines the avatar for that user only."""
+
+    id: int
+    slug: Slug
+    note: Note
     created_at: str
