@@ -34,9 +34,10 @@ class Decider(Protocol):
 class KevDecider:
     """Asks a local Kev server (`POST /v1/systemone`) one choice question per call."""
 
-    def __init__(self, url: str, timeout: float = 5.0):
+    def __init__(self, url: str, timeout: float = 5.0, client: httpx.Client | None = None):
         self.endpoint = url.rstrip("/") + "/v1/systemone"
         self.timeout = timeout
+        self._client = client or httpx.Client()  # kept open: calls reuse one connection to Kev
 
     def choose(self, state: str | dict, criteria: dict[str, str], instructions: str = QUESTION) -> dict[str, float]:
         body = {
@@ -44,7 +45,7 @@ class KevDecider:
             "questions": {"q": {"type": "choice", "instructions": instructions, "criteria": criteria}},
         }
         try:
-            response = httpx.post(self.endpoint, json=body, timeout=self.timeout)
+            response = self._client.post(self.endpoint, json=body, timeout=self.timeout)
             response.raise_for_status()
             probabilities = response.json()["answers"]["q"]["probabilities"]
             return {option: float(probabilities[option]) for option in criteria}

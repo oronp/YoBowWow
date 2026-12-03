@@ -48,6 +48,30 @@ CREATE TABLE IF NOT EXISTS sessions (
 )
 """
 
+# What readers use to notice that avatars changed, in any process (see avatar_store/cache.py). The epoch is
+# random per DB file, so a file replaced under a running server (make reset-db) never matches the old one.
+VERSION_SCHEMA = """
+CREATE TABLE IF NOT EXISTS avatars_version (
+    id      INTEGER PRIMARY KEY CHECK (id = 1),
+    epoch   TEXT NOT NULL,
+    version INTEGER NOT NULL
+)
+"""
+
+VERSION_SEED = "INSERT OR IGNORE INTO avatars_version (id, epoch, version) VALUES (1, lower(hex(randomblob(8))), 0)"
+
+VERSION_TRIGGERS = tuple(
+    f"""
+CREATE TRIGGER IF NOT EXISTS avatars_version_{event.lower()} AFTER {event} ON avatars
+BEGIN UPDATE avatars_version SET version = version + 1; END
+"""
+    for event in ("INSERT", "UPDATE", "DELETE")
+)
+
+# Stamped in the file (PRAGMA user_version) once everything above exists, so connect() only reads it.
+# Raise it when the schema changes: every DB then gets prepared again, once.
+SCHEMA_VERSION = 2  # 2: archived_at
+
 
 def db_path() -> Path:
     """The DB file every consumer uses. AVATARS_DB overrides it (tests, custom setups)."""
@@ -62,17 +86,29 @@ def connect() -> Iterator[sqlite3.Connection]:
     conn = sqlite3.connect(path, timeout=5)
     try:
         conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA journal_mode=WAL")  # UI writes while MCP/hook read
-        conn.execute(USERS_SCHEMA)
-        conn.execute(SCHEMA)
-        conn.execute(SESSIONS_SCHEMA)
-        _add_owner_column(conn)
-        _add_archived_column(conn)
-        _seed_if_empty(conn)
+        if conn.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
+            _prepare(conn)
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+def _prepare(conn: sqlite3.Connection) -> None:
+    """Create and migrate everything, seed an empty DB, then stamp the file as done. Safe to repeat."""
+    conn.execute("PRAGMA journal_mode=WAL")  # UI writes while MCP/hook read; stays set in the file
+    conn.execute(USERS_SCHEMA)
+    conn.execute(SCHEMA)
+    conn.execute(SESSIONS_SCHEMA)
+    _add_owner_column(conn)
+    _add_archived_column(conn)
+    conn.execute(VERSION_SCHEMA)
+    conn.execute(VERSION_SEED)
+    for trigger in VERSION_TRIGGERS:
+        conn.execute(trigger)
+    _seed_if_empty(conn)
+    conn.commit()  # the stamp only after the seed is saved: a crash in between prepares again
+    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def _add_owner_column(conn: sqlite3.Connection) -> None:

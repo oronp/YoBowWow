@@ -53,7 +53,9 @@ def _find(avatars: list[Avatar], slug: str | None) -> Avatar | None:
 
 def build_graph(decider: Decider | None, settings: Settings):
     def load(state: SelectionState) -> SelectionState:
-        avatars = repo.list_avatars(state.get("user"))
+        avatars = state.get("avatars")
+        if avatars is None:
+            avatars = repo.list_avatars(state.get("user"))
         current = state.get("current_slug")
         if current and _find(avatars, current) is None:
             raise UnknownAvatarError(current, [a.slug for a in avatars])

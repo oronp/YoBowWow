@@ -59,7 +59,14 @@ def resolve_turn(
 
     extra = {} if decider is _DEFAULT else {"decider": decider}
     result = resolve(
-        message, current, pinned, user=user, history=session.recent_messages[-HISTORY:], settings=settings, **extra
+        message,
+        current,
+        pinned,
+        user=user,
+        history=session.recent_messages[-HISTORY:],
+        avatars=avatars,
+        settings=settings,
+        **extra,
     )
     if pinned and previous is not None and result.slug != previous:
         result = result.model_copy(update={"switched": True})
