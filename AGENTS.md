@@ -7,6 +7,7 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 - `make run`: API and built UI on http://localhost:8000
 - `make dev`: API with reload on :8000; also run `cd web && npm run dev` for the UI on :5173 (proxies `/api`)
 - `make test`: pytest, plus the UI type-check, build and lint. Run it before committing.
+- CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same checks on every pull request and push to `main`.
 - `make reset-db`: back to the 5 starter avatars (`data/avatars.db` is local and gitignored)
 
 ## Layout
