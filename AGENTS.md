@@ -2,6 +2,9 @@
 
 Avatars: a library of assistant "stances" (UI + API), served to coding agents through an MCP server and a prompt hook. See README.md for the product and design.
 
+## Requirements
+macOS or Linux (Windows: WSL), git, make, uv (it fetches Python ≥ 3.11), Node 20.19+ or 22.12+ (Vite 8). Claude Code, logged in, only for the guardrail review and the live-Claude tests. The README's Quick start is the contract with whoever installs this project: keep it true (see "Documentation" below).
+
 ## Commands
 - `make setup`: `uv sync`, then `npm install` and build the UI in `web/`
 - `make run`: API and built UI on http://localhost:8000. The agent's prompt hook calls its `POST /api/resolve` on every message, so keep it running while using the agent.
@@ -12,6 +15,13 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 - `make reset-db`: back to the 5 starter avatars (`data/avatars.db` is local and gitignored)
 - `make decider-setup` (once), then `make decider`: the Kev-0.8B server on :8008 that `/api/resolve` asks (without it, no avatar is picked). It lives in `.kev/` (gitignored). `tests/test_selector_kev.py` runs only while it is up.
 - `AVATARS_GUARD_LIVE=1 uv run pytest tests/test_guardrails_claude.py -s`: the guardrail review against real Claude (needs Claude Code logged in).
+
+## Documentation
+- `README.md`: the Quick start (install, run, verify, troubleshoot) is what a person's coding agent follows to install this project, so every command and expected output in it must work on a fresh clone. The rest is the product and design reference. `demo/README.md` and `web/README.md` are short pointers into it. `docs/home-assignment.md` is the original brief: don't edit it.
+- When a change touches how the project is installed or run (a Makefile target, a port, a setting in `.env.example`, a tool or user, the Node or Python requirement, a prompt in the agent's first run), update the Quick start, the Troubleshooting table and this file in the same change.
+- Check install docs in a fresh clone, not in your working tree (`git clone . "$SCRATCH/fresh"`, then `make setup`, `make test`, `make run`, the curl checks, and `make decider-setup` if routing changed). Your tree has a `.venv`, a `data/avatars.db`, a `.kev/` and probably a server on :8000 that hide missing steps.
+- Counts in the docs (tests passing and skipped, the 7 MCP tools, the 5 starters) go stale: say "about" for test counts, and re-check the exact ones above when you add a tool or a starter.
+- Internal links are `#anchors` made from heading text: renaming a heading breaks them. Check after editing headings.
 
 ## Layout
 - `avatar_store/`: the only code that touches SQLite. Models (pydantic), CRUD (`repo.py`, including the per-user feedback notes, `memories`), agent sessions (`sessions.py`), seed data, `render.py` (avatar → prompt text).

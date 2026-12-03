@@ -7,51 +7,150 @@ There are two surfaces and no separate chat app:
 1. **The avatar library UI**, where you create, view, edit and compare avatars.
 2. **The coding agent's own chat**, where the server picks an avatar for every message, keeps it, switches when the topic clearly changes, and the agent offers to create a new one when nothing fits.
 
-## For AI coding agents: how to run it
+## Quick start: install and run it
 
-If you are a coding agent asked to run, test or try this project, follow this. Work from the repo root unless a step says otherwise. Your environment decides how far you can get, so pick the level you need and say plainly which one you reached.
+**If you are the person checking this:** give your coding agent this README and say *"Follow the Quick start and tell me which level you reached."* Then do [the few things only you can do](#what-only-the-person-can-do).
 
-**1. Install (once).** Needs [uv](https://docs.astral.sh/uv/) and Node 20 or later:
+**If you are a coding agent asked to install or try this project, this section is for you.** Run every command from the repo root, in order, and don't skip the checks: each step says what success looks like. When you hand back, say which level you reached (see [Done when](#done-when)) and give the person the [things only they can do](#what-only-the-person-can-do).
+
+The short version, for a machine that has the [requirements](#requirements):
+
+```bash
+make setup           # once: Python env, UI build                      (~1 min)
+make test            # optional but recommended: ~180 tests + UI build
+make decider-setup   # once: the routing model, downloads ~1.7 GB      (needed for the agent to pick avatars)
+make up              # API + UI on :8000 and the router on :8008; never exits, so use its own terminal or background it
+cd demo && claude    # in another terminal; or open the demo/ folder in Cursor
+```
+
+Everything below is the same thing in detail.
+
+### Requirements
+
+| You need | Why | Check |
+|---|---|---|
+| macOS or Linux (Windows: WSL), `git`, `make` | the Makefile and the launcher scripts are POSIX shell | `make --version` |
+| [uv](https://docs.astral.sh/uv/getting-started/installation/) | creates the Python environment; it downloads Python 3.11 or later by itself if the machine has none | `uv --version` |
+| Node **20.19+ or 22.12+** (npm included) | building the UI (Vite 8 refuses older Node) | `node --version` |
+| Claude Code (`claude`), installed and logged in | reviews every avatar save (the guardrails). Without it, saving is refused unless you turn the review off (step 4) | `claude --version` |
+| Cursor or Claude Code | only for the agent part (step 6) | |
+| Internet access to github.com and huggingface.co, and about 1.7 GB of disk | only for the router model (step 5) | |
+
+### 1. Install (once)
 
 ```bash
 make setup   # uv sync, then npm install and build the UI in web/
 ```
 
-**2. Run the tests.** No server, model or login needed; this is the check to run before committing:
+Success: it ends with `✓ built in …`, and `web/dist/` exists. It takes about a minute without the model.
+
+### 2. Run the tests
+
+No server, model or login is needed:
 
 ```bash
-make test    # pytest, then the UI build and lint
+make test    # pytest, then the UI type-check, build and lint
 ```
 
-Some tests are skipped on purpose (they need a live Kev or live Claude), and tests that call a model skip themselves when `CI` is set.
+Success: the exit code is 0. On a machine with no Kev and no live Claude, about 180 tests pass and about 15 are skipped on purpose (they need a live Kev or a live Claude; with Kev running, fewer are skipped). Tests that call a model skip themselves when `CI` is set.
 
-**3. Run the app.** `make run` serves the API and the built UI on http://localhost:8000 and **never exits**, so start it in the background (or with a short timeout that moves it to the background) instead of waiting for it. Then check it is up:
+### 3. Run the app and check it
+
+`make run` serves the API and the built UI on http://localhost:8000 and **never exits**, so start it in the background and wait for it, instead of waiting on it:
 
 ```bash
-make run &
-curl -s http://localhost:8000/api/avatars   # a JSON list with the 5 starter avatars
+make run >/tmp/avatars-run.log 2>&1 &
+RUN_PID=$!
+for i in $(seq 1 30); do curl -sf http://localhost:8000/api/avatars >/dev/null && break; sleep 1; done
+curl -s http://localhost:8000/api/avatars | grep -o '"slug"' | wc -l      # 5: the starter avatars
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8000/           # 200: the UI
+# ... and when you are done:  kill $RUN_PID
 ```
 
-The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it to the 5 starters. Stop the server when you are done.
+If the loop gives up, read `/tmp/avatars-run.log`. If port 8000 was already taken (a server left over from earlier), these checks answer from **that** server, not yours: see [Troubleshooting](#troubleshooting).
 
-**Users: nothing to set up.** Users are a fixed roster: `checker`, `alice` and `bob`. There is no sign-up and no password. Everything works as **`checker`** by default (`AVATARS_USER` unset): the coding agent, the hook and the MCP tools. Don't invent another user name, and don't set `AVATARS_USER` unless the task asks for a second library. When you hand over to the person checking, tell them to pick **checker** in the UI (http://localhost:8000), where the avatars their agent creates, and the notes it learns from their feedback, show up.
+The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it to the 5 starters.
 
-**4. Saving an avatar or a feedback note** (UI, API, or the MCP `create_avatar`, `update_avatar` and `remember_feedback`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in, the save is refused with a 503. To skip the review on a throwaway machine: `echo "AVATARS_GUARDRAILS=off" >> .env`.
+**Users: nothing to set up.** Users are a fixed roster: `checker`, `alice` and `bob`. There is no sign-up and no password. Everything works as **`checker`** by default (`AVATARS_USER` unset): the coding agent, the hook and the MCP tools. Don't invent another user name, and don't set `AVATARS_USER` unless the task asks for a second library. When you hand over to the person checking, tell them to pick **checker** in the UI (http://localhost:8000): that is where the avatars their agent creates, and the notes it learns from their feedback, show up.
 
-**5. Avatar routing (optional).** Picking an avatar for a message needs the Kev-0.8B model server. `make decider-setup` (once) **downloads about 1.7 GB**, so don't run it unless the task needs routing. Then `make up` runs the API and Kev together, or run `make run` and `make decider` in two background processes. Without Kev, `POST /api/resolve` answers 503 and the prompt hook reports it and lets the prompt through with no avatar. Everything else still works.
+### 4. Saving avatars: the Claude review
 
-**6. Try it as an agent.** The workspace that has the rules, hook and MCP config wired is `demo/`, not the repo root: `cd demo && claude`. The hook only adds an avatar while `make run` and `make decider` are up. To check routing without a chat, call the endpoint the hook calls:
+Saving an avatar or a feedback note (in the UI, through the API, or through the MCP `create_avatar`, `update_avatar` and `remember_feedback`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in on this machine, the save is refused with a 503 that says how to turn the review off. Either log in (run `claude` once, as the person), or, on a throwaway machine:
+
+```bash
+echo "AVATARS_GUARDRAILS=off" >> .env   # skips the Claude review; name and near-copy checks still run
+```
+
+Success (optional check): creating an avatar in the UI, or with `POST /api/avatars`, answers 201 after about 3 seconds of review. A test avatar lands in the checker's library, so when you are done run `make reset-db` to hand over just the 5 starters (it deletes everything created since).
+
+### 5. Avatar routing (needed for the agent to pick an avatar)
+
+Picking an avatar for a message needs the Kev-0.8B model server. `make decider-setup` (once) clones Kev into `.kev/` and **downloads about 1.7 GB**; it resumes if interrupted. First stop the step 3 server (`kill $RUN_PID`): it holds port 8000. Then run the API and Kev together (one background process, Ctrl+C stops both), or `make run` and `make decider` as two:
+
+```bash
+make decider-setup
+make up                  # API + UI on :8000, Kev on :8008
+```
+
+Success: the endpoint the hook calls answers `"status":"use"`:
 
 ```bash
 curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
   -H 'X-Avatar-User: checker' \
   -d '{"message": "Is the login in shop/auth.py safe?", "session_id": "try-1"}'
+# {"status":"use","reason":"Best fit for this message (0.70).","slug":"security-reviewer","profile":"# Avatar: 🛡️ Security Reviewer …
 ```
 
-**Pitfalls**
+Without Kev, `POST /api/resolve` answers 503, and the prompt hook says so on every message and lets the prompt through with no avatar. Everything else still works. Use a new `session_id` for each try: a repeated one is treated as the same conversation, and the avatar stays.
+
+### 6. Try it as an agent
+
+The workspace that has the rules, hook and MCP config wired is **`demo/`, not the repo root**: open that folder, and keep the repo intact around it (its config points at `../bin/`).
+
+- **Claude Code:** `cd demo && claude`. The first time, it asks to trust the folder and to approve the project's `avatars` MCP server (until then `claude mcp list` shows it as *Pending approval*). Accept both. `/mcp` should then show `avatars` connected with 7 tools.
+- **Cursor:** open `demo/` as the workspace, then enable the `avatars` server in **Cursor Settings → MCP** (7 tools).
+
+The hook only adds an avatar while `make up` (or `make run` and `make decider`) is running. Then send "Is the login in shop/auth.py safe?": the answer should open by announcing 🛡️ Security Reviewer. More prompts are in [Things to try](#things-to-try).
+
+### Done when
+
+| Level | Evidence |
+|---|---|
+| **Installed** (steps 1–2) | `make test` exits 0 |
+| **Running** (steps 3–4) | `/api/avatars` lists 5 avatars and `http://localhost:8000` serves the UI; saving an avatar answers 201 (or the review is off) |
+| **Routing** (step 5) | the `/api/resolve` call above answers `"status":"use"` with `security-reviewer` |
+| **Agent** (step 6) | in `demo/`, the agent announces 🛡️ Security Reviewer on that first message and `/mcp` (or Cursor's MCP settings) shows 7 tools |
+
+If you couldn't reach a level (no Claude login, no network for the model, no way to open the agent), say so and which one you did reach.
+
+### What only the person can do
+
+A coding agent can run every command above. It can't, and shouldn't, do these:
+
+- **Log in to Claude Code** (step 4), or agree to `AVATARS_GUARDRAILS=off`.
+- **Accept the prompts in the agent**: Claude Code's folder trust and MCP approval, or enabling the `avatars` server in Cursor's settings (step 6).
+- **Pick `checker` in the UI**, to see what their agent saved.
+
+### Troubleshooting
+
+| What you see | Cause and fix |
+|---|---|
+| `make setup` fails in `vite build`, or npm warns about the engine | Node is too old. Install 20.19+ or 22.12+ |
+| `uv: command not found` | Install [uv](https://docs.astral.sh/uv/getting-started/installation/). The hook and MCP launchers also look in `~/.local/bin`, `~/.cargo/bin`, `/opt/homebrew/bin` and `/usr/local/bin`; uv anywhere else won't be found by an agent that was started from a GUI |
+| `Address already in use` on :8000, or the checks answer but nothing you started is running | An older `make run` is still up. Find it with `lsof -ti :8000` and stop it, then start again. (The hook talks to `AVATARS_SERVER_URL`, `http://127.0.0.1:8000` by default.) |
+| Saving an avatar answers 503 and mentions Claude | Claude Code isn't installed or logged in for the user running the API. Log in, or step 4's `AVATARS_GUARDRAILS=off` |
+| Saving an avatar answers 409 | A near-copy of an existing avatar (same name, or nearly the same *when to use*). The message names it; this is the check working |
+| Hook error: `the avatar server at … did not answer … Start it with make run` | The API isn't running |
+| Hook error: `the avatar server answered 503 … Is Kev running (make decider)?` | The router isn't running (step 5), or `AVATARS_DECIDER_URL` is empty |
+| The agent answers with no avatar although both servers are up | The agent was opened in the repo root instead of `demo/`; or, in Cursor, the version ignores the hook's `additional_context` (see [Known limits](#known-limits-so-nothing-surprises-you)) |
+| Claude Code lists `avatars` as *Pending approval* | Run `claude` in `demo/` and approve the project MCP server |
+| The UI doesn't show avatars the agent created | The UI is on another user. Pick **checker** |
+| `make decider-setup` fails | It needs `git` and access to github.com and huggingface.co. Run it again: downloads resume |
+
+**Good to know**
 
 - Ports: API on 8000, Kev on 8008, Vite dev server on 5173 (`make dev` plus `cd web && npm run dev`, only for UI work).
-- Settings come from the environment, then `.env` (see `.env.example`). Edits to `.env` apply without a restart.
+- Settings come from the environment, then `.env` in the repo root (see `.env.example`; every value is optional). Edits to `.env` apply without a restart.
 - `data/avatars.db` and `.kev/` are local and gitignored. Don't commit them.
 - For how to change the code, see `AGENTS.md`.
 
@@ -78,15 +177,15 @@ curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
 
 ### How to run it and check it
 
-You need [uv](https://docs.astral.sh/uv/) and Node 20 or later. Cursor is needed only for the agent part. Pick how far to go:
+The [Quick start](#quick-start-install-and-run-it) has every step, with what success looks like. You need [uv](https://docs.astral.sh/uv/), Node 20.19+ or 22.12+, and, for the agent part, Cursor or Claude Code. Pick how far to go:
 
 | Level | Commands | What you can check | Cost |
 |---|---|---|---|
-| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 180 pass; 15 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
+| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. About 180 pass; about 15 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
 | **2. The UI** | `make setup` then `make run`, open http://localhost:8000 | Create, view, edit and compare avatars; users; the exact agent prompt | No model needed. Saving an avatar needs Claude Code logged in, or `echo "AVATARS_GUARDRAILS=off" >> .env` |
-| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (7 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one, learning from feedback | The model download |
+| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (7 tools), or run `cd demo && claude` and approve the MCP server | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one, learning from feedback | The model download |
 
-`make up` runs the API and Kev together in one terminal (Ctrl+C stops both). Claude Code works as well: `cd demo && claude`.
+`make up` runs the API and Kev together in one terminal (Ctrl+C stops both).
 
 In the UI, pick **checker**: that is you, and the user your coding agent works as by default, so the avatars the agent creates and the notes it learns from your feedback show up in your library.
 
@@ -106,17 +205,9 @@ Then try the prompts in [Things to try](#things-to-try). A good five-minute path
 - **Another process's avatar save can take up to `AVATARS_CACHE_TTL` seconds (2 by default) to show in the API.** Saves made through the API itself show at once. See [Caching](#caching-and-the-database).
 - **Guardrails need Claude Code on your machine**, or the `AVATARS_GUARDRAILS=off` switch above. That switch exists only so the project runs on any laptop; a real product would call the Anthropic API with its own key.
 
-## Run it on a laptop
+## Setup details
 
-You need [uv](https://docs.astral.sh/uv/), Node 20 or later, and Cursor (Claude Code is optional).
-
-```bash
-make setup   # uv sync, then npm install and build the UI
-make run     # UI and API on http://localhost:8000
-make test    # Python tests, plus a type-check, build and lint of the UI
-```
-
-The first run creates `data/avatars.db` and seeds it with five starter avatars. `make reset-db` puts it back to that state.
+The [Quick start](#quick-start-install-and-run-it) covers installing and running. This section is the reference for the pieces around it. Settings come from the environment, then `.env` (copy `.env.example`; every value is optional), and an edit applies without a restart.
 
 While you use the coding agent, keep `make run` and `make decider` (see [The avatar router](#the-avatar-router-kev)) running, or run both in one terminal with `make up`: the agent's prompt hook asks the server for the avatar on every message.
 
@@ -158,9 +249,9 @@ What this deliberately isn't: authentication. Anyone can pick any of the three u
 
 ### Use it in Cursor
 
-1. Open the **`demo/` folder** (not the repo root) as a Cursor workspace.
+1. Open the **`demo/` folder** (not the repo root) as a Cursor workspace, with the repo intact around it: the config points at `../bin/`.
 2. In **Cursor Settings → MCP**, enable the `avatars` server. It should list 7 tools.
-3. Open a new Agent chat and try the prompts below.
+3. Make sure `make up` is running, then open a new Agent chat and try the prompts below.
 4. Optional: in the **Output** panel, pick **Hooks** to see the `beforeSubmitPrompt` hook run.
 
 ### Use it in Claude Code
@@ -168,6 +259,8 @@ What this deliberately isn't: authentication. Anyone can pick any of the three u
 ```bash
 cd demo && claude    # .mcp.json and .claude/settings.json are picked up automatically
 ```
+
+The first time, Claude Code asks you to trust the folder and to approve the project's `avatars` MCP server; accept both (`claude mcp list` shows it as *Pending approval* until then). `/mcp` should show `avatars` connected with 7 tools. The `UserPromptSubmit` hook is declared in `demo/.claude/settings.json`; it needs `make up` running to add an avatar, and otherwise reports why on stderr and lets the prompt through.
 
 ### Things to try
 
@@ -304,5 +397,10 @@ hooks/          prompt hook: sends each user message to /api/resolve (Claude Cod
 bin/            self-locating launchers used by the agent configs (avatars-mcp, avatar-hook)
 web/            React + Vite + TypeScript UI
 demo/           the workspace to open in Cursor / Claude Code: rules, hooks, MCP config, sample shop app
+design/         logos and avatar illustrations used by the UI
+docs/           the original assignment brief (home-assignment.md)
 tests/          pytest: store, API, MCP (in-process client), hook, wiring, guardrails, selector (+ live Kev and live Claude checks, opt-in)
+Makefile        setup, run, up, test, decider-setup, decider, reset-db (see the Quick start)
+.env.example    every setting, with what it does; copy to .env (gitignored) to change one
+.github/        CI: the same checks as `make test`, on every pull request
 ```
