@@ -1,0 +1,72 @@
+"""What an avatar is.
+
+An avatar is a stance, not a job title: how it sees a problem, how it speaks,
+what it cares about, what it deliberately ignores, and how far it may reshape
+an answer (influence).
+"""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+Influence = Literal["light", "balanced", "full"]
+Origin = Literal["seed", "user", "agent"]
+
+SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
+Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=40)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+Emoji = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8)]
+WhenToUse = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Stance = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1200)]
+Voice = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+Point = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+CaresAbout = Annotated[list[Point], Field(min_length=1, max_length=8)]
+Ignores = Annotated[list[Point], Field(max_length=8)]
+ExampleOpening = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+
+
+class AvatarFields(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    emoji: Emoji = "🎭"
+    when_to_use: WhenToUse = Field(description="One line: the routing signal the agent matches requests against.")
+    stance: Stance = Field(description="How it sees the problem: its worldview and the first question it asks.")
+    voice: Voice = Field(description="How it speaks: tone, length, format.")
+    cares_about: CaresAbout = Field(description="What it always checks or emphasizes.")
+    ignores: Ignores = Field(default_factory=list, description="What it deliberately leaves out.")
+    influence: Influence = Field(
+        default="balanced",
+        description="How far it may reshape the answer: light, balanced or full.",
+    )
+    example_opening: ExampleOpening = Field(default="", description="A sample first line, to anchor the voice.")
+
+
+class AvatarCreate(AvatarFields):
+    slug: Slug | None = Field(default=None, description="Derived from the name when omitted.")
+
+
+class AvatarUpdate(BaseModel):
+    """Partial update. The slug is the avatar's identity and cannot change."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name | None = None
+    emoji: Emoji | None = None
+    when_to_use: WhenToUse | None = None
+    stance: Stance | None = None
+    voice: Voice | None = None
+    cares_about: CaresAbout | None = None
+    ignores: Ignores | None = None
+    influence: Influence | None = None
+    example_opening: ExampleOpening | None = None
+
+
+class Avatar(AvatarFields):
+    model_config = ConfigDict(extra="ignore")
+
+    slug: Slug
+    origin: Origin
+    created_at: str
+    updated_at: str

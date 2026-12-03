@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "avatars": {
+      "command": "${workspaceFolder}/../bin/avatars-mcp"
+    }
+  }
+}

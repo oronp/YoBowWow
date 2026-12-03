@@ -1,0 +1,5 @@
+#!/bin/sh
+# Prompt hook: prints the avatar index for the agent. Usage: avatar-hook --format claude|cursor
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"  # GUI apps may lack the shell PATH
+exec uv run --quiet --directory "$REPO" python hooks/avatar_context.py "$@"

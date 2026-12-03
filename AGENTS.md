@@ -1,0 +1,24 @@
+# Working on this repo
+
+Avatars: a library of assistant "stances" (UI + API), served to coding agents through an MCP server and a prompt hook. See README.md for the product and design.
+
+## Commands
+- `make setup`: `uv sync`, then `npm install` and build the UI in `web/`
+- `make run`: API and built UI on http://localhost:8000
+- `make dev`: API with reload on :8000; also run `cd web && npm run dev` for the UI on :5173 (proxies `/api`)
+- `make test`: pytest, plus the UI type-check, build and lint. Run it before committing.
+- `make reset-db`: back to the 4 starter avatars (`data/avatars.db` is local and gitignored)
+
+## Layout
+- `avatar_store/`: the only code that touches SQLite. Models (pydantic), CRUD (`repo.py`), seed data, `render.py` (avatar → prompt text).
+- `app/` (FastAPI), `mcp_server/` (MCP, stdio) and `hooks/avatar_context.py` all import `avatar_store`. They never call each other over HTTP.
+- `web/`: React + Vite + TypeScript, plain CSS, hash routing, no state library.
+- `bin/`: self-locating launchers (`avatars-mcp`, `avatar-hook`) that the agent configs call.
+- `demo/`: the workspace opened in Cursor / Claude Code to *use* avatars. Its `CLAUDE.md` and `.cursor/rules` hold the avatar behaviour rules for that workspace, not instructions for developing this repo.
+
+## Conventions
+- `demo/.cursor/rules/avatars.mdc` must have exactly the same body as `demo/AVATAR_RULES.md`. Edit both; `tests/test_demo_wiring.py` enforces it.
+- An avatar's slug is its identity: it is set once and never changes. `origin` (`seed` / `user` / `agent`) is set by the server, never by clients.
+- Adding an avatar field takes changes in five places: `models.py`, the schema in `db.py`, `render.py`, `web/src/api.ts` and `AvatarForm.tsx`, plus the seed JSON.
+- The prompt hook must never block a prompt: on any error it exits 0 with no output (Claude Code) or `{"continue": true}` (Cursor, whose hook stdout must be JSON).
+- Python ≥ 3.11 with uv; tests use a temporary DB via the `AVATARS_DB` env var (see `tests/conftest.py`).

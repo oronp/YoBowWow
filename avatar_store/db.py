@@ -1,0 +1,58 @@
+"""SQLite connection and schema. One file, one table."""
+
+import os
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DB_PATH = REPO_ROOT / "data" / "avatars.db"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS avatars (
+    slug            TEXT PRIMARY KEY,
+    name            TEXT NOT NULL,
+    emoji           TEXT NOT NULL,
+    when_to_use     TEXT NOT NULL,
+    stance          TEXT NOT NULL,
+    voice           TEXT NOT NULL,
+    cares_about     TEXT NOT NULL,  -- JSON array of strings
+    ignores         TEXT NOT NULL,  -- JSON array of strings
+    influence       TEXT NOT NULL CHECK (influence IN ('light', 'balanced', 'full')),
+    example_opening TEXT NOT NULL DEFAULT '',
+    origin          TEXT NOT NULL CHECK (origin IN ('seed', 'user', 'agent')),
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
+)
+"""
+
+
+def db_path() -> Path:
+    """The DB file every consumer uses. AVATARS_DB overrides it (tests, custom setups)."""
+    return Path(os.environ.get("AVATARS_DB", DEFAULT_DB_PATH))
+
+
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    """Open the DB, creating and seeding it on first use. Commits on success, always closes."""
+    path = db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=5)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")  # UI writes while MCP/hook read
+        conn.execute(SCHEMA)
+        _seed_if_empty(conn)
+        yield conn
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _seed_if_empty(conn: sqlite3.Connection) -> None:
+    (count,) = conn.execute("SELECT COUNT(*) FROM avatars").fetchone()
+    if count == 0:
+        from avatar_store.seed import insert_seed_avatars
+
+        insert_seed_avatars(conn)

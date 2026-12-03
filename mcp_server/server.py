@@ -1,0 +1,95 @@
+"""MCP server: lets the coding agent read avatars and create new ones (stdio transport)."""
+
+from typing import Literal
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import ValidationError
+
+from avatar_store import AvatarCreate, AvatarExistsError, repo
+from avatar_store.render import render_index, render_profile
+
+INSTRUCTIONS = """\
+Avatar library for this workspace. An avatar is a stance: how to see a problem, how to speak,
+what to care about and what to ignore. Answer the user as the avatar that fits.
+- list_avatars: slug + one-line 'when to use' for every avatar. Use it to pick one.
+- get_avatar: the full profile. Read it before answering as an avatar for the first time.
+- create_avatar: only after the user explicitly agreed in chat to save a new avatar."""
+
+mcp = MCPServer("avatars", instructions=INSTRUCTIONS)
+
+
+@mcp.tool(structured_output=False)
+def list_avatars() -> str:
+    """List every avatar as 'slug · name: when to use'.
+
+    Call this to choose the avatar that fits the user's message, unless an avatar index
+    is already in your context for this message.
+    """
+    avatars = repo.list_avatars()
+    return "Avatars (slug · name: when to use):\n" + render_index(avatars)
+
+
+@mcp.tool(structured_output=False)
+def get_avatar(slug: str) -> str:
+    """Return one avatar's full profile (stance, voice, cares about, ignores, influence).
+
+    Follow the profile when answering as this avatar.
+    """
+    avatar = repo.get_avatar(slug)
+    if avatar is None:
+        known = ", ".join(a.slug for a in repo.list_avatars())
+        raise ToolError(f"No avatar with slug '{slug}'. Known slugs: {known}")
+    return render_profile(avatar)
+
+
+@mcp.tool(structured_output=False)
+def create_avatar(
+    name: str,
+    when_to_use: str,
+    stance: str,
+    voice: str,
+    cares_about: list[str],
+    ignores: list[str] | None = None,
+    influence: Literal["light", "balanced", "full"] = "balanced",
+    emoji: str = "🎭",
+    example_opening: str = "",
+) -> str:
+    """Save a new avatar to the library and return its profile.
+
+    ONLY call this after the user explicitly agreed in the chat to create this avatar
+    (after you proposed it because no existing avatar fit). Never call it on your own.
+
+    Args:
+        name: Short display name, e.g. "Performance Hawk".
+        when_to_use: One line describing the requests this avatar is for (used for routing).
+        stance: How it sees the problem: its worldview and the first question it asks.
+        voice: How it speaks: tone, length, format.
+        cares_about: 1-8 short items it always checks or emphasizes.
+        ignores: 0-8 short items it deliberately leaves out.
+        influence: How far it may reshape answers: light, balanced or full.
+        emoji: One emoji shown next to the name.
+        example_opening: Optional sample first line, to anchor the voice.
+    """
+    try:
+        data = AvatarCreate(
+            name=name,
+            when_to_use=when_to_use,
+            stance=stance,
+            voice=voice,
+            cares_about=cares_about,
+            ignores=ignores or [],
+            influence=influence,
+            emoji=emoji,
+            example_opening=example_opening,
+        )
+        avatar = repo.create_avatar(data, origin="agent")
+    except ValidationError as exc:
+        raise ToolError(f"Invalid avatar: {exc}") from exc
+    except AvatarExistsError as exc:
+        raise ToolError(f"{exc} Use get_avatar('{exc.slug}') or pick another name.") from exc
+    return f"Saved avatar '{avatar.slug}'. It is now visible in the avatar UI.\n\n" + render_profile(avatar)
+
+
+def main() -> None:
+    mcp.run()  # stdio
