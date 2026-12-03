@@ -34,6 +34,8 @@ curl -s http://localhost:8000/api/avatars   # a JSON list with the 5 starter ava
 
 The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it to the 5 starters. Stop the server when you are done.
 
+**Users: nothing to set up.** Users are a fixed roster: `checker`, `alice` and `bob`. There is no sign-up and no password. Everything works as **`checker`** by default (`AVATARS_USER` unset): the coding agent, the hook and the MCP tools. Don't invent another user name, and don't set `AVATARS_USER` unless the task asks for a second library. When you hand over to the person checking, tell them to pick **checker** in the UI (http://localhost:8000), where the avatars their agent creates show up.
+
 **4. Saving an avatar** (UI, API or MCP `create_avatar`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in, the save is refused with a 503. To skip the review on a throwaway machine: `echo "AVATARS_GUARDRAILS=off" >> .env`.
 
 **5. Avatar routing (optional).** Picking an avatar for a message needs the Kev-0.8B model server. `make decider-setup` (once) **downloads about 1.7 GB**, so don't run it unless the task needs routing. Then `make up` runs the API and Kev together, or run `make run` and `make decider` in two background processes. Without Kev, `POST /api/resolve` answers 503 and the prompt hook reports it and lets the prompt through with no avatar. Everything else still works.
@@ -42,7 +44,7 @@ The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it
 
 ```bash
 curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
-  -H 'X-Avatar-User: demo' \
+  -H 'X-Avatar-User: checker' \
   -d '{"message": "Is the login in shop/auth.py safe?", "session_id": "try-1"}'
 ```
 
@@ -71,7 +73,7 @@ curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
 - **Routing is a server decision, not the chat model's.** The hook sends the user's message exactly as written, so no model paraphrases it into a routing query. A small local model answers multiple-choice questions in about 75 ms, and the behaviour a user wants ("switch rarely") is a threshold in code (`AVATARS_SWITCH_MARGIN`), so it can be tested and tuned. Details and measured accuracy are in [How the avatar is chosen](#how-the-avatar-is-chosen-selector).
 - **An avatar is more than a persona line.** It has a routing signal (`when_to_use`), a stance, a voice, what it cares about and, most distinctive, what it **ignores**, plus an `influence` level for how far it may reshape an answer. The five starters are deliberately far apart so the difference shows in a single answer. See [What an avatar is](#what-an-avatar-is).
 - **A saved avatar is a standing instruction to the agent, so saving is guarded.** Every new avatar is checked for near-copies and reviewed by Claude for unsafe instructions. If the review can't run, the save is refused rather than let through. See [Guardrails](#guardrails-on-saving-avatars-guardrails).
-- **Users are pretend.** A name, no password, one library each, so the multi-user shape is visible without building authentication. See [Users (pretend)](#users-pretend).
+- **Users are pretend.** A fixed roster (`checker`, `alice`, `bob`), no sign-up, no password, one library each, so the multi-user shape is visible without building authentication. You are `checker`, and so is your coding agent, with no setup. See [Users (pretend)](#users-pretend).
 - **What I left out on purpose** (deleting, versioning, server-side drafting, real auth) is listed in [What I left out](#what-i-left-out-on-purpose).
 
 ### How to run it and check it
@@ -85,6 +87,8 @@ You need [uv](https://docs.astral.sh/uv/) and Node 20 or later. Cursor is needed
 | **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (3 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one | The model download |
 
 `make up` runs the API and Kev together in one terminal (Ctrl+C stops both). Claude Code works as well: `cd demo && claude`.
+
+In the UI, pick **checker**: that is you, and the user your coding agent works as by default, so what the agent creates shows up in your library.
 
 Then try the prompts in [Things to try](#things-to-try). A good five-minute path:
 
@@ -138,17 +142,17 @@ No API key is needed. Settings go in `.env` (see `.env.example`). Without it, or
 
 ### Users (pretend)
 
-The product is meant for many people, each with their own library, so it shows how it would handle users without building a login. A user is just a name:
+The product is meant for many people, each with their own library, so it shows how it would handle users without building a login. Users are a closed roster of three names, `checker` (the reviewer), `alice` and `bob`, seeded into the DB. There is no sign-up:
 
-- **In the UI**, you sign up with a username (no password) or pick an existing one. Everyone sees the five shared starter avatars, and anyone can edit them. Avatars you create, or your agent creates, are yours: other users don't see them, and to them they look like they don't exist.
+- **In the UI**, you pick one of the three users (no password). Everyone sees the five shared starter avatars, and anyone can edit them. Avatars you create, or your agent creates, are yours: other users don't see them, and to them they look like they don't exist.
 - **Archiving and deleting.** Your own avatars (not the starters) can be archived: from the UI, or by your agent with `archive_avatar` once you agree in chat. An archived avatar is no longer picked for messages, and a conversation pinned to it moves on. It is listed under *Archived* in the UI, where you can restore it (checked again for near-copies) or delete it for good. Only archived avatars can be deleted, so deleting always takes two steps.
-- **The coding agent** works as one user, `AVATARS_USER` in `.env` (`demo` when unset). The MCP server and the hook read it on every call, so changing that one line switches the agent to another library with no restart. The UI shows which user the agent works as.
+- **The coding agent** works as one user, `AVATARS_USER` in `.env` (`checker` when unset). The MCP server and the hook read it on every call, so changing that one line switches the agent to another library with no restart. A name outside the roster is refused with a message that lists the three. The UI shows which user the agent works as.
 
 ```bash
 echo "AVATARS_USER=alice" >> .env   # the agent on this machine now works from alice's library
 ```
 
-What this deliberately isn't: authentication. Anyone can pick any name. A real product would sign people in and give each user a token to put in their agent's MCP config instead of a name in `.env`. One more shortcut: slugs are unique across all users, so a name someone else already used is refused as "already exists".
+What this deliberately isn't: authentication. Anyone can pick any of the three users, and adding one is a code change (`Username` in `avatar_store/models.py`). A real product would sign people in and give each user a token to put in their agent's MCP config instead of a name in `.env`. One more shortcut: slugs are unique across all users, so a name someone else already used is refused as "already exists".
 
 ### Use it in Cursor
 
@@ -175,7 +179,7 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 | …then "is shop/auth.py safe?" | Still Boris: an avatar you named stays pinned |
 | "Write a haiku celebrating our release" | Answers plainly and offers once to create a new avatar (e.g. "Release Bard") |
 | "yes, save it" | Calls `create_avatar`; the avatar appears in your UI library marked *created by your agent* |
-| Set `AVATARS_USER` to another name in `.env`, then ask for release notes | That user doesn't have the new avatar: the agent offers to create one again. Sign in as each user in the UI to see two libraries |
+| Set `AVATARS_USER=alice` in `.env`, then ask for release notes | alice doesn't have the new avatar: the agent offers to create one again. Pick checker, then alice, in the UI to see two libraries |
 | Edit an avatar's voice in the UI, then ask again | The next answer uses the new voice; nothing needs a restart |
 | Stop `make decider` (or `make run`), then ask something new | The hook's error says which one isn't answering; the reply comes with no avatar |
 
@@ -281,7 +285,7 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 - **Server-side drafting of new avatars.** The user and their agent write it together; the server only says that nothing fits.
 - **Starting Kev automatically.** It is one explicit process (`make decider`) you can see and stop.
 - **A cache shared between processes or hosts.** Each process keeps its own, kept honest by the version row above. That is enough for one machine; many API servers would want a shared store (Redis, say) and a real database instead of one SQLite file.
-- **Real authentication.** Users are pretend (a name, no password); see [Users](#users-pretend). Everything still runs on one machine with one SQLite file.
+- **Real authentication.** Users are pretend (a fixed roster of names, no password); see [Users](#users-pretend). Everything still runs on one machine with one SQLite file.
 - **Avatar versioning, and per-project or global libraries.** The DB path can be overridden with `AVATARS_DB`, and pointing `~/.cursor/mcp.json` at `bin/avatars-mcp` would make the library global.
 
 ## Repo layout

@@ -51,9 +51,9 @@ def test_create_avatar_marks_origin_agent():
         },
     )
     assert not result.is_error, text(result)
-    avatar = repo.get_avatar("release-poet", "tester")
-    assert avatar.origin == "agent" and avatar.owner == "tester"
-    assert "to tester's library" in text(result)
+    avatar = repo.get_avatar("release-poet", "checker")
+    assert avatar.origin == "agent" and avatar.owner == "checker"
+    assert "to checker's library" in text(result)
 
 
 def test_agent_sees_only_its_users_library(monkeypatch):
@@ -92,12 +92,12 @@ def test_archive_avatar_takes_it_out_of_the_library():
     repo.create_avatar(
         AvatarCreate(name="Release Poet", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]),
         origin="agent",
-        owner="tester",
+        owner="checker",
     )
     result = call("archive_avatar", {"slug": "release-poet"})
     assert not result.is_error, text(result)
     assert "Archived 'release-poet'" in text(result)
-    assert repo.get_avatar("release-poet", "tester").archived_at is not None
+    assert repo.get_avatar("release-poet", "checker").archived_at is not None
     assert "release-poet" not in text(call("list_avatars"))
     archived = call("get_avatar", {"slug": "release-poet"})
     assert archived.is_error and "archived" in text(archived)
@@ -108,6 +108,6 @@ def test_archive_avatar_takes_it_out_of_the_library():
 def test_archive_avatar_refuses_starters_and_unknown_slugs():
     starter = call("archive_avatar", {"slug": "boris"})
     assert starter.is_error and "starter" in text(starter)
-    assert repo.get_avatar("boris", "tester").archived_at is None
+    assert repo.get_avatar("boris", "checker").archived_at is None
     missing = call("archive_avatar", {"slug": "nope"})
     assert missing.is_error and "Known slugs" in text(missing)

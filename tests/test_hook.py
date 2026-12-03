@@ -46,7 +46,7 @@ def test_sends_the_prompt_verbatim_with_the_session_and_user(server):
     ((url, kwargs),) = server.requests
     assert url.endswith("/api/resolve")
     assert kwargs["json"] == {"message": "Use Boris:  add X\n", "session_id": "abc"}
-    assert kwargs["headers"] == {"X-Avatar-User": "tester"}
+    assert kwargs["headers"] == {"X-Avatar-User": "checker"}
 
 
 def test_cursor_conversation_id_is_the_session(server):

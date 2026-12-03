@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from './api.ts'
 import AgentNote from './components/AgentNote.tsx'
 import AvatarDetail from './components/AvatarDetail.tsx'
 import AvatarForm from './components/AvatarForm.tsx'
@@ -18,6 +19,20 @@ export default function App() {
     setUser(username)
     if (!username) go('#/')
   }
+
+  // A name remembered from before the roster was fixed (free sign-up) is no longer a user: ask again.
+  useEffect(() => {
+    if (!user) return
+    api
+      .users()
+      .then((users) => {
+        if (!users.some((u) => u.username === user)) {
+          rememberUser(null)
+          setUser(null)
+        }
+      })
+      .catch(() => {}) // API down: the pages say so themselves
+  }, [user])
 
   return (
     <div className="app">

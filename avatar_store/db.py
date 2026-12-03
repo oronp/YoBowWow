@@ -70,7 +70,7 @@ BEGIN UPDATE avatars_version SET version = version + 1; END
 
 # Stamped in the file (PRAGMA user_version) once everything above exists, so connect() only reads it.
 # Raise it when the schema changes: every DB then gets prepared again, once.
-SCHEMA_VERSION = 2  # 2: archived_at
+SCHEMA_VERSION = 3  # 2: archived_at, 3: the closed user roster
 
 
 def db_path() -> Path:
@@ -106,6 +106,7 @@ def _prepare(conn: sqlite3.Connection) -> None:
     conn.execute(VERSION_SEED)
     for trigger in VERSION_TRIGGERS:
         conn.execute(trigger)
+    _seed_users(conn)
     _seed_if_empty(conn)
     conn.commit()  # the stamp only after the seed is saved: a crash in between prepares again
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -123,6 +124,18 @@ def _add_archived_column(conn: sqlite3.Connection) -> None:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(avatars)")}
     if "archived_at" not in columns:
         conn.execute("ALTER TABLE avatars ADD COLUMN archived_at TEXT")
+
+
+def _seed_users(conn: sqlite3.Connection) -> None:
+    """The roster is fixed (models.USERNAMES): every user exists from the start, and nobody signs up."""
+    from datetime import datetime, timezone
+
+    from avatar_store.models import USERNAMES
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    conn.executemany(
+        "INSERT OR IGNORE INTO users (username, created_at) VALUES (?, ?)", [(name, now) for name in USERNAMES]
+    )
 
 
 def _seed_if_empty(conn: sqlite3.Connection) -> None:

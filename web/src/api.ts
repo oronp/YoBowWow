@@ -76,7 +76,6 @@ export const api = {
   restore: (slug: string) => request<Avatar>(`/api/avatars/${slug}/restore`, { method: 'POST' }),
   remove: (slug: string) => request<void>(`/api/avatars/${slug}`, { method: 'DELETE' }),
   users: () => request<User[]>('/api/users'),
-  signUp: (username: string) => request<User>('/api/users', { method: 'POST', body: JSON.stringify({ username }) }),
   agentUser: () => request<AgentUser>('/api/agent'),
 }
 

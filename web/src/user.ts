@@ -3,8 +3,6 @@
 
 const KEY = 'avatars.user'
 
-export const USERNAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-
 export function currentUser(): string | null {
   return localStorage.getItem(KEY)
 }

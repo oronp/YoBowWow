@@ -155,7 +155,6 @@ def test_db_is_prepared_once_per_file(monkeypatch, isolated_db):
     monkeypatch.setattr(db, "_prepare", lambda conn: (prepared.append(1), real(conn)))
     for _ in range(3):
         repo.list_users()
-        repo.ensure_user("alice")
     assert len(prepared) == 1
     with sqlite3.connect(isolated_db) as conn:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION

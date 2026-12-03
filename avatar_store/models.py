@@ -5,7 +5,7 @@ what it cares about, what it deliberately ignores, and how far it may reshape
 an answer (influence).
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -15,7 +15,10 @@ Origin = Literal["seed", "user", "agent"]
 SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN, max_length=40)]
-Username = Annotated[str, StringConstraints(strip_whitespace=True, pattern=SLUG_PATTERN, max_length=30)]
+# A closed roster of pretend users: no sign-up, no password. `checker` is the reviewer (and the agent's
+# default); alice and bob are there to show that each user has a separate library.
+Username = Literal["checker", "alice", "bob"]
+USERNAMES: tuple[str, ...] = get_args(Username)
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Emoji = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8)]
 WhenToUse = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
