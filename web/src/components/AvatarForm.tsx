@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { api, INFLUENCE_HELP, type AvatarFields, type Influence } from '../api.ts'
 import { go } from '../router.ts'
+import AvatarIcon from './AvatarIcon.tsx'
 import ChipInput from './ChipInput.tsx'
 
 const EMPTY: AvatarFields = {
   name: '',
-  emoji: '🎭',
   when_to_use: '',
   stance: '',
   voice: '',
@@ -36,7 +36,7 @@ export default function AvatarForm({ slug }: { slug?: string }) {
     api
       .get(slug)
       .then((a) => {
-        const { slug: _s, origin: _o, created_at: _c, updated_at: _u, ...fields } = a
+        const { slug: _s, origin: _o, created_at: _c, updated_at: _u, emoji: _e, ...fields } = a
         setForm(fields)
       })
       .catch((e: Error) => setError(e.message))
@@ -65,16 +65,14 @@ export default function AvatarForm({ slug }: { slug?: string }) {
   return (
     <form className="form" onSubmit={submit}>
       <a href={slug ? `#/a/${slug}` : '#/'} className="back">← Cancel</a>
-      <h1>{slug ? `Edit ${form.name || slug}` : 'New avatar'}</h1>
-
-      <div className="row">
-        <Field label="Emoji" hint="Shown next to the name">
-          <input className="emoji-input" value={form.emoji} maxLength={8} onChange={(e) => set('emoji', e.target.value)} />
-        </Field>
-        <Field label="Name" hint={slug ? `Identity: ${slug} (doesn't change)` : 'Short and memorable'}>
-          <input required maxLength={60} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Performance Hawk" />
-        </Field>
+      <div className="form-head">
+        <AvatarIcon slug={slug} />
+        <h1>{slug ? `Edit ${form.name || slug}` : 'New avatar'}</h1>
       </div>
+
+      <Field label="Name" hint={slug ? `Identity: ${slug} (doesn't change)` : 'Short and memorable'}>
+        <input required maxLength={60} value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="Performance Hawk" />
+      </Field>
 
       <Field label="When to use" hint="One line. The agent matches every request against this, so be specific.">
         <input required maxLength={200} value={form.when_to_use} onChange={(e) => set('when_to_use', e.target.value)} placeholder="Latency, memory and throughput questions; anything on a hot path." />

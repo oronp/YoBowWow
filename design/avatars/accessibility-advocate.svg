@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256"
+  role="img" aria-labelledby="accessibility-advocate-title accessibility-advocate-desc">
+  <title id="accessibility-advocate-title">Accessibility Advocate</title>
+  <desc id="accessibility-advocate-desc">Nirby presents a pink badge with a universal access symbol.</desc>
+  <defs>
+    <radialGradient id="accessibility-advocate-sky" cx="31%" cy="22%" r="84%">
+      <stop stop-color="#A05091"/>
+      <stop offset="1" stop-color="#542955"/>
+    </radialGradient>
+    <linearGradient id="accessibility-advocate-gold" x2=".28" y2="1">
+      <stop stop-color="#FFF1B3"/>
+      <stop offset="1" stop-color="#FFBE32"/>
+    </linearGradient>
+    <linearGradient id="accessibility-advocate-accent" x2=".35" y2="1">
+      <stop stop-color="#F5B1DD"/>
+      <stop offset="1" stop-color="#D16DAF"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="66" fill="url(#accessibility-advocate-sky)"/>
+  <rect x="5" y="5" width="246" height="246" rx="65" fill="none" stroke="#FFD1F0" stroke-opacity=".24" stroke-width="2"/>
+  <g fill="none" stroke="#FFD1F0" stroke-width="1.5" opacity=".16" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="127" cy="128" r="94"/><circle cx="127" cy="128" r="78"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M210 50q1.5 8.5 10 10q-8.5 1.5 -10 10q-1.5 -8.5 -10 -10q8.5 -1.5 10 -10Z" fill="#FFD1F0"/>
+    <circle cx="224" cy="78" r="3" fill="#FFD1F0" opacity=".74"/>
+    <ellipse cx="125" cy="222" rx="83" ry="11" fill="#150E23" opacity=".22"/>
+    <path d="M96 60 91 49m18 8 1-12m13 16 8-8" fill="none" stroke="#FFDF90" stroke-width="5"/>
+    <g transform="translate(6 22) scale(.8)">
+      <path d="M 124,64
+        C 145,62 173,79 191,101 C 204,117 211,132 229,140
+        C 241,146 248,149 245,164 C 242,178 229,187 213,190
+        C 217,215 211,243 196,248 C 179,254 153,246 138,225
+        C 121,241 100,251 84,249 C 62,246 56,229 73,199
+        C 59,202 43,198 36,189 C 27,178 31,168 45,159
+        C 64,146 73,134 83,105 C 92,79 106,65 124,64 Z"
+        fill="url(#accessibility-advocate-gold)" stroke="#150E23" stroke-width="7.5"/>
+      <path d="M 113,72
+        C 138,61 169,83 189,104 C 202,119 212,135 229,144
+        C 241,151 243,155 241,162 C 237,171 225,173 207,174
+        C 210,194 204,224 197,230 C 183,236 168,224 155,201
+        C 144,220 127,228 110,231 C 91,236 88,220 96,199
+        C 104,178 97,182 86,180 C 73,178 75,167 84,154
+        C 99,132 101,104 104,88 C 106,80 108,76 113,72 Z"
+        fill="#FFE393"/>
+      <path d="M 94,94 C 105,75 116,68 130,69 C 155,71 182,91 198,114
+        C 180,93 154,77 130,74 C 114,72 102,80 94,94 Z" fill="#FFF6C7"/>
+      <path d="M 73,195 C 81,193 82,198 77,200 L 68,203 Z
+        M 209,173 C 208,169 213,168 215,173 C 217,180 217,187 218,195
+        L 211,195 C 211,187 210,179 209,173 Z
+        M 135,223 C 141,216 147,208 152,199 C 154,196 158,197 156,201
+        C 153,211 147,221 142,228 Z" fill="#150E23"/>
+      <ellipse cx="119" cy="149.5" rx="15" ry="9.2" fill="#FFB824" transform="rotate(-16 119 149.5)"/>
+      <ellipse cx="188.5" cy="136.5" rx="13.2" ry="8.7" fill="#FFB824" transform="rotate(-16 188.5 136.5)"/>
+      <ellipse cx="140" cy="126" rx="7" ry="12.2" fill="#150E23" transform="rotate(-17 140 126)"/>
+      <ellipse cx="169" cy="118" rx="7" ry="12.3" fill="#150E23" transform="rotate(-19 169 118)"/>
+      <path d="M147 143q9 3 18-5-1 12-8 13-6 1-10-8Z" fill="#150E23"/>
+      <path d="M126 126c-3-8 1-15 10-17s17 3 19 11-2 16-10 18-16-2-19-12Zm31-8c-2-8 2-14 10-16s15 3 17 10-2 14-10 16-15-2-17-10Zm-3 2 4-1"
+        fill="none" stroke="#65365D" stroke-width="3.5"/>
+    </g>
+    <g fill="none" color="#FFD1F0">
+      <path d="M159 130h38l27 27v38l-27 27h-38l-27-27v-38Z"
+        fill="url(#accessibility-advocate-accent)" stroke="#150E23" stroke-width="5.5"/>
+      <circle cx="178" cy="176" r="33" fill="#733669" stroke="#FFD8F2" stroke-width="2.5"/>
+      <circle cx="178" cy="158" r="5" fill="#FFF0F8"/>
+      <path d="M163 170c8 3 22 3 30 0m-15 3v11m0 0-9 13m9-13 9 13"
+        stroke="#FFF0F8" stroke-width="4.5"/>
+      <path d="M143 169c6 2 9 9 7 15-3 7-13 9-19 5-6-5-5-13 0-18 3-2 8-3 12-2Z"
+        fill="#FFD270" stroke="#150E23" stroke-width="4.5"/>
+    </g>
+  </g>
+</svg>

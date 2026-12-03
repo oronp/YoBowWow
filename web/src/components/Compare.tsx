@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { api, type Avatar } from '../api.ts'
 import { go } from '../router.ts'
+import AvatarIcon from './AvatarIcon.tsx'
 import { InfluenceMeter } from './Badges.tsx'
 import { useAsync } from './useAsync.ts'
 
@@ -37,15 +38,20 @@ export default function Compare({ a, b }: { a?: string; b?: string }) {
     const params = new URLSearchParams({ ...(a && { a }), ...(b && { b }), [side]: slug })
     go(`#/compare?${params}`)
   }
-  const select = (side: 'a' | 'b', value?: string) => (
-    <select value={value ?? ''} onChange={(e) => pick(side, e.target.value)}>
-      <option value="" disabled>Choose an avatar…</option>
-      {avatars.map((x) => (
-        <option key={x.slug} value={x.slug}>
-          {x.emoji} {x.name}
-        </option>
-      ))}
-    </select>
+  const select = (side: 'a' | 'b', selected?: Avatar) => (
+    <div className="compare-picker">
+      {selected && <AvatarIcon slug={selected.slug} size={40} />}
+      <select
+        aria-label={side === 'a' ? 'First avatar' : 'Second avatar'}
+        value={selected?.slug ?? ''}
+        onChange={(e) => pick(side, e.target.value)}
+      >
+        <option value="" disabled>Choose an avatar…</option>
+        {avatars.map((x) => (
+          <option key={x.slug} value={x.slug}>{x.name}</option>
+        ))}
+      </select>
+    </div>
   )
 
   return (
@@ -54,8 +60,8 @@ export default function Compare({ a, b }: { a?: string; b?: string }) {
       <p className="lede">Two avatars differ in what they see, how they speak, and above all in what they choose to ignore.</p>
       <div className="compare">
         <div />
-        {select('a', a)}
-        {select('b', b)}
+        {select('a', left)}
+        {select('b', right)}
         {left && right &&
           ROWS.map((row) => (
             <div className="compare-row" key={row.label}>
