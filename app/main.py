@@ -2,16 +2,25 @@
 
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 import guardrails
-from avatar_store import Avatar, AvatarCreate, AvatarExistsError, AvatarUpdate, User, repo
+from avatar_store import (
+    Avatar,
+    AvatarCreate,
+    AvatarExistsError,
+    AvatarUpdate,
+    NotArchivedError,
+    SharedAvatarError,
+    User,
+    repo,
+)
 from avatar_store.db import REPO_ROOT
 from avatar_store.identity import agent_user
-from avatar_store.models import Username
+from avatar_store.models import AvatarFields, Username
 from avatar_store.render import render_profile
 from guardrails import GuardrailError
 from selector import Resolution
@@ -82,8 +91,9 @@ def get_agent_user() -> dict[str, str | None]:
 
 
 @app.get("/api/avatars", response_model=list[Avatar])
-def list_avatars(user: OptionalUser = None) -> list[Avatar]:
-    return repo.list_avatars(user)
+def list_avatars(user: OptionalUser = None, archived: bool = False) -> list[Avatar]:
+    """The active avatars; ?archived=true lists the user's archived ones instead."""
+    return repo.list_avatars(user, archived=archived)
 
 
 @app.get("/api/avatars/{slug}", response_model=Avatar)
@@ -111,6 +121,8 @@ def create_avatar(data: AvatarCreate, user: RequiredUser) -> Avatar:
 
 @app.patch("/api/avatars/{slug}", response_model=Avatar)
 def update_avatar(slug: str, patch: AvatarUpdate, user: RequiredUser) -> Avatar:
+    if _get_or_404(slug, user).archived_at is not None:
+        raise HTTPException(status_code=409, detail=f"'{slug}' is archived. Restore it before editing it.")
     try:
         guardrails.check_update(slug, patch, user=user)
     except GuardrailError as exc:
@@ -119,6 +131,50 @@ def update_avatar(slug: str, patch: AvatarUpdate, user: RequiredUser) -> Avatar:
     if avatar is None:
         raise HTTPException(status_code=404, detail=f"No avatar with slug '{slug}'")
     return avatar
+
+
+@app.post("/api/avatars/{slug}/archive", response_model=Avatar)
+def archive_avatar(slug: str, user: RequiredUser) -> Avatar:
+    """Take an avatar out of routing without deleting it. Only the user's own avatars."""
+    try:
+        avatar = repo.set_archived(slug, user, archived=True)
+    except SharedAvatarError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    if avatar is None:
+        raise HTTPException(status_code=404, detail=f"No avatar with slug '{slug}'")
+    return avatar
+
+
+@app.post("/api/avatars/{slug}/restore", response_model=Avatar)
+def restore_avatar(slug: str, user: RequiredUser) -> Avatar:
+    """Bring an archived avatar back. Checked like a new save: a near-copy may have been created meanwhile."""
+    avatar = _get_or_404(slug, user)
+    if avatar.owner is None:
+        raise HTTPException(status_code=403, detail=str(SharedAvatarError(slug)))
+    if avatar.archived_at is None:
+        return avatar
+    try:
+        guardrails.check_new(AvatarFields.model_validate(avatar.model_dump(include=set(AvatarFields.model_fields))), user=user)
+    except GuardrailError as exc:
+        raise _guard_error(exc) from exc
+    restored = repo.set_archived(slug, user, archived=False)
+    if restored is None:
+        raise HTTPException(status_code=404, detail=f"No avatar with slug '{slug}'")
+    return restored
+
+
+@app.delete("/api/avatars/{slug}", status_code=204)
+def delete_avatar(slug: str, user: RequiredUser) -> Response:
+    """Delete an archived avatar for good."""
+    try:
+        deleted = repo.delete_avatar(slug, user)
+    except SharedAvatarError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except NotArchivedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"No avatar with slug '{slug}'")
+    return Response(status_code=204)
 
 
 class ResolveRequest(BaseModel):

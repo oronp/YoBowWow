@@ -111,6 +111,51 @@ def test_agent_user_is_reported(client, monkeypatch):
     assert body["user"] is None and "AVATARS_USER" in body["error"]
 
 
+# --- archiving and deleting ---
+
+
+def test_archive_restore_and_delete(client):
+    client.post("/api/avatars", json=NEW, headers=ALICE)
+    archived = client.post("/api/avatars/performance-hawk/archive", headers=ALICE)
+    assert archived.status_code == 200 and archived.json()["archived_at"] is not None
+    assert "performance-hawk" not in [a["slug"] for a in client.get("/api/avatars", headers=ALICE).json()]
+    assert [a["slug"] for a in client.get("/api/avatars?archived=true", headers=ALICE).json()] == ["performance-hawk"]
+    assert client.get("/api/avatars/performance-hawk", headers=ALICE).json()["archived_at"] is not None
+
+    restored = client.post("/api/avatars/performance-hawk/restore", headers=ALICE)
+    assert restored.status_code == 200 and restored.json()["archived_at"] is None
+    assert client.delete("/api/avatars/performance-hawk", headers=ALICE).status_code == 409  # still active
+
+    client.post("/api/avatars/performance-hawk/archive", headers=ALICE)
+    assert client.delete("/api/avatars/performance-hawk", headers=ALICE).status_code == 204
+    assert client.get("/api/avatars/performance-hawk", headers=ALICE).status_code == 404
+
+
+def test_archived_avatars_cant_be_edited(client):
+    client.post("/api/avatars", json=NEW, headers=ALICE)
+    client.post("/api/avatars/performance-hawk/archive", headers=ALICE)
+    res = client.patch("/api/avatars/performance-hawk", json={"influence": "full"}, headers=ALICE)
+    assert res.status_code == 409 and "Restore" in res.json()["detail"]
+
+
+def test_starters_cant_be_archived_or_deleted(client):
+    assert client.post("/api/avatars/boris/archive", headers=ALICE).status_code == 403
+    assert client.post("/api/avatars/boris/restore", headers=ALICE).status_code == 403
+    assert client.delete("/api/avatars/boris", headers=ALICE).status_code == 403
+    assert client.get("/api/avatars/boris").json()["archived_at"] is None
+
+
+def test_archive_needs_the_owner(client):
+    client.post("/api/avatars", json=NEW, headers=ALICE)
+    assert client.post("/api/avatars/performance-hawk/archive").status_code == 401
+    assert client.delete("/api/avatars/performance-hawk").status_code == 401
+    assert client.post("/api/avatars/performance-hawk/archive", headers=BOB).status_code == 404
+    client.post("/api/avatars/performance-hawk/archive", headers=ALICE)
+    assert client.post("/api/avatars/performance-hawk/restore", headers=BOB).status_code == 404
+    assert client.delete("/api/avatars/performance-hawk", headers=BOB).status_code == 404
+    assert client.delete("/api/avatars/missing", headers=ALICE).status_code == 404
+
+
 # --- routing for the prompt hook ---
 
 

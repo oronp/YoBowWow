@@ -3,11 +3,12 @@ import sqlite3
 import pytest
 from pydantic import ValidationError
 
-from avatar_store import AvatarCreate, AvatarExistsError, AvatarUpdate, repo
+from avatar_store import AvatarCreate, AvatarExistsError, AvatarUpdate, NotArchivedError, SharedAvatarError, repo
 from avatar_store.db import SCHEMA, connect
 from avatar_store.identity import agent_user
 from avatar_store.render import render_index, render_profile
 from avatar_store.seed import load_seed
+from avatar_store.sessions import Session, get_session, save_session
 
 NEW = dict(
     name="Performance Hawk",
@@ -107,12 +108,70 @@ def test_ensure_user_is_idempotent():
 
 def test_db_from_before_users_gets_an_owner_column(isolated_db):
     with sqlite3.connect(isolated_db) as conn:
-        conn.execute(SCHEMA.replace(",\n    owner           TEXT REFERENCES users(username)  -- NULL: a starter, shared by every user", ""))
+        conn.execute(SCHEMA.split(",\n    owner")[0] + "\n)")
         conn.execute(
             "INSERT INTO avatars VALUES ('old', 'Old', '🎭', 'w', 's', 'v', '[\"c\"]', '[]', 'balanced', '', 'user', 't', 't')"
         )
     avatars = repo.list_avatars("anyone")
     assert [a.slug for a in avatars] == ["old"] and avatars[0].owner is None
+
+
+def test_db_from_before_archiving_gets_an_archived_at_column(isolated_db):
+    with sqlite3.connect(isolated_db) as conn:
+        conn.execute(SCHEMA.replace("users(username),", "users(username)").split("\n    archived_at")[0] + "\n)")
+        conn.execute(
+            "INSERT INTO avatars VALUES ('old', 'Old', '🎭', 'w', 's', 'v', '[\"c\"]', '[]', 'balanced', '', 'user', 't', 't', NULL)"
+        )
+    avatars = repo.list_avatars("anyone")
+    assert [a.slug for a in avatars] == ["old"] and avatars[0].archived_at is None
+
+
+# --- archiving and deleting ---
+
+
+def test_archive_hides_from_the_list_but_get_still_finds_it():
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    archived = repo.set_archived("performance-hawk", "alice", archived=True)
+    assert archived.archived_at is not None
+    assert "performance-hawk" not in [a.slug for a in repo.list_avatars("alice")]
+    assert [a.slug for a in repo.list_avatars("alice", archived=True)] == ["performance-hawk"]
+    assert repo.get_avatar("performance-hawk", "alice").archived_at == archived.archived_at
+    assert repo.set_archived("performance-hawk", "alice", archived=True).archived_at == archived.archived_at  # twice: no-op
+    restored = repo.set_archived("performance-hawk", "alice", archived=False)
+    assert restored.archived_at is None
+    assert "performance-hawk" in [a.slug for a in repo.list_avatars("alice")]
+
+
+def test_only_the_owner_can_archive_and_starters_never():
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    assert repo.set_archived("performance-hawk", "bob", archived=True) is None
+    assert repo.set_archived("nope", "alice", archived=True) is None
+    with pytest.raises(SharedAvatarError):
+        repo.set_archived("boris", "alice", archived=True)
+    assert repo.list_avatars(archived=True) == []
+
+
+def test_delete_needs_an_archived_own_avatar():
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    with pytest.raises(NotArchivedError):
+        repo.delete_avatar("performance-hawk", "alice")
+    with pytest.raises(SharedAvatarError):
+        repo.delete_avatar("boris", "alice")
+    repo.set_archived("performance-hawk", "alice", archived=True)
+    assert repo.delete_avatar("performance-hawk", "bob") is False
+    assert repo.delete_avatar("performance-hawk", "alice") is True
+    assert repo.get_avatar("performance-hawk", "alice") is None
+    assert repo.delete_avatar("performance-hawk", "alice") is False
+
+
+def test_delete_clears_sessions_pointing_at_it():
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    save_session("alice", "s1", Session(current_slug="performance-hawk", pinned=True))
+    save_session("alice", "s2", Session(current_slug="boris", pinned=True))
+    repo.set_archived("performance-hawk", "alice", archived=True)
+    repo.delete_avatar("performance-hawk", "alice")
+    assert get_session("alice", "s1") == Session()
+    assert get_session("alice", "s2").current_slug == "boris"
 
 
 def test_agent_user(monkeypatch, tmp_path):

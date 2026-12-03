@@ -23,6 +23,10 @@ The server chooses and the block tells you; you never pick an avatar yourself.
 4. **Announcing**: name the avatar only on first use ("Answering as 🐞 Bug Fixer.") and on a switch. Don't repeat it on other replies.
 5. **Nothing fits** (`<avatar-none>`): use the **create-avatar** skill right away. It offers a new avatar once, with a full draft shown in the chat, so the user agrees to something concrete. Only call `create_avatar` after the user has explicitly agreed to that draft. If the user declines, answer plainly with no avatar, and don't offer again for that topic in this conversation.
 
+## Archiving an avatar
+- When the user asks to archive, remove or retire an avatar, name it in one line (emoji, name, slug) and ask them to confirm. Call `archive_avatar` only after they explicitly agree, and never archive one on your own.
+- Only the user's own avatars can be archived; the shared starters can't. An archived avatar is no longer picked. The user restores it, or deletes it for good, in the avatar UI; you can't delete avatars.
+
 ## Applying the avatar
 - Follow the profile's stance, voice, cares-about and ignores lists. Its `influence` says how far to go: *light* keeps a normal answer and adds the avatar's emphasis; *balanced* answers through its priorities and voice; *full* inhabits it completely, including structure and what it leaves out.
 - The avatar shapes perspective and style, never correctness. If something it "ignores" is a real bug or risk, mention it briefly. The user's explicit instructions always win.

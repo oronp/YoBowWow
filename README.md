@@ -60,7 +60,7 @@ curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
 | Objective | What I built | Where to look |
 |---|---|---|
 | Create, inspect and edit avatars | A web UI: list, detail, compare two avatars side by side, create and edit, and a *Show what the agent sees* button with the exact prompt text | `web/`, served at http://localhost:8000 |
-| The assistant retrieves avatar data | An MCP server (`list_avatars`, `get_avatar`, `create_avatar`) on the same SQLite store as the UI, plus a prompt hook that injects the chosen avatar into every message | `mcp_server/`, `hooks/`, `demo/.cursor/` |
+| The assistant retrieves avatar data | An MCP server (`list_avatars`, `get_avatar`, `create_avatar`, `archive_avatar`) on the same SQLite store as the UI, plus a prompt hook that injects the chosen avatar into every message | `mcp_server/`, `hooks/`, `demo/.cursor/` |
 | It picks an avatar when the user doesn't name one | A server-side router: a small local model (Kev-0.8B) with a switch margin, so the avatar stays through follow-ups | `selector/` |
 | It detects that none fits, and creates one | The router answers "none fits"; the agent drafts a new avatar with the user through the `create-avatar` skill and saves it only after a yes | `demo/.claude/skills/create-avatar/`, `demo/AVATAR_RULES.md` |
 | A seamless experience in Cursor | Open `demo/` in Cursor: the rule, MCP server and hook are already wired. No copy-pasting, no leaving the chat | `demo/.cursor/` |
@@ -141,6 +141,7 @@ No API key is needed. Settings go in `.env` (see `.env.example`). Without it, or
 The product is meant for many people, each with their own library, so it shows how it would handle users without building a login. A user is just a name:
 
 - **In the UI**, you sign up with a username (no password) or pick an existing one. Everyone sees the five shared starter avatars, and anyone can edit them. Avatars you create, or your agent creates, are yours: other users don't see them, and to them they look like they don't exist.
+- **Archiving and deleting.** Your own avatars (not the starters) can be archived: from the UI, or by your agent with `archive_avatar` once you agree in chat. An archived avatar is no longer picked for messages, and a conversation pinned to it moves on. It is listed under *Archived* in the UI, where you can restore it (checked again for near-copies) or delete it for good. Only archived avatars can be deleted, so deleting always takes two steps.
 - **The coding agent** works as one user, `AVATARS_USER` in `.env` (`demo` when unset). The MCP server and the hook read it on every call, so changing that one line switches the agent to another library with no restart. The UI shows which user the agent works as.
 
 ```bash
@@ -213,7 +214,7 @@ An MCP server on its own changes nothing, because it only adds tools the agent m
 |---|---|---|---|
 | Always-loaded instructions | `.cursor/rules/avatars.mdc` (`alwaysApply: true`) | `CLAUDE.md` → `@AVATAR_RULES.md` | Rules for picking, pinning, switching, announcing and creating avatars |
 | Prompt hook | `beforeSubmitPrompt` → `additional_context` | `UserPromptSubmit` → stdout | Sends **every** user message, exactly as written, with the conversation id to `POST /api/resolve`, and adds the server's answer: the chosen avatar's profile (`<avatar>`), or the index and the create-avatar step when nothing fits (`<avatar-none>`). No model writes the routing input, and no tool call is needed |
-| MCP tools | `.cursor/mcp.json` | `.mcp.json` | `list_avatars` (index), `get_avatar` (full profile), `create_avatar` (only after the user agrees in chat) |
+| MCP tools | `.cursor/mcp.json` | `.mcp.json` | `list_avatars` (index), `get_avatar` (full profile), `create_avatar` (only after the user agrees in chat), `archive_avatar` (same) |
 | Skill | `.claude/skills/create-avatar` (Cursor reads `.claude/skills` too) | same | How to draft a new avatar with the user and save it only on a yes |
 
 **A caveat about Cursor.** Claude Code's `UserPromptSubmit` context injection is documented. Cursor's `beforeSubmitPrompt` officially only returns `continue` and `user_message`. Recent Cursor versions also accept `additional_context`, but that isn't documented: a Cursor version that ignores it gives the agent no avatar block, and the agent answers with no avatar.
@@ -277,7 +278,6 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 
 ## What I left out (on purpose)
 
-- **Deleting avatars.** v1 is create, inspect and edit. Deleting something an agent may be pinned to mid-conversation needs an archive state.
 - **Server-side drafting of new avatars.** The user and their agent write it together; the server only says that nothing fits.
 - **Starting Kev automatically.** It is one explicit process (`make decider`) you can see and stop.
 - **A cache shared between processes or hosts.** Each process keeps its own, kept honest by the version row above. That is enough for one machine; many API servers would want a shared store (Redis, say) and a real database instead of one SQLite file.
@@ -288,7 +288,7 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 
 ```
 avatar_store/   models (pydantic), SQLite CRUD, per-user avatar cache, agent sessions, seed data, render-to-prompt
-app/            FastAPI: /api/avatars (GET, POST, PATCH), /api/avatars/{slug}/prompt, /api/users, /api/agent, /api/resolve, serves web/dist
+app/            FastAPI: /api/avatars (GET, POST, PATCH, DELETE), /api/avatars/{slug}/archive|restore|prompt, /api/users, /api/agent, /api/resolve, serves web/dist
 mcp_server/     MCP server (official Python SDK v2, stdio)
 selector/       avatar routing for /api/resolve: per-conversation sessions, pins, LangGraph graph, thresholds, Kev client
 guardrails/     checks before an avatar is saved: local near-copy checks, then a Claude review (claude -p)

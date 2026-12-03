@@ -2,6 +2,10 @@
 
 Visibility: a user sees the shared starters (owner NULL) and their own avatars, nobody else's.
 user=None sees only the starters. This file is the only place that rule lives.
+
+Archiving: a user can archive their own avatars (never a starter). An archived avatar is left out of
+list_avatars, so routing and the guardrails no longer see it, but get_avatar still finds it. Only an
+archived avatar can be deleted.
 """
 
 import json
@@ -24,6 +28,18 @@ _cache = AvatarCache()  # what list_avatars returns; every write in this file em
 class AvatarExistsError(ValueError):
     def __init__(self, slug: str):
         super().__init__(f"An avatar with slug '{slug}' already exists.")
+        self.slug = slug
+
+
+class SharedAvatarError(ValueError):
+    def __init__(self, slug: str):
+        super().__init__(f"'{slug}' is a shared starter avatar: it can't be archived or deleted.")
+        self.slug = slug
+
+
+class NotArchivedError(ValueError):
+    def __init__(self, slug: str):
+        super().__init__(f"'{slug}' is not archived. Archive it before deleting it.")
         self.slug = slug
 
 
@@ -56,25 +72,32 @@ def _cache_ttl() -> float:
     return ttl
 
 
-def list_avatars(user: str | None = None) -> list[Avatar]:
+def list_avatars(user: str | None = None, *, archived: bool = False) -> list[Avatar]:
+    """The active avatars this user sees; with archived=True, their archived ones instead."""
+    return [a for a in _visible_avatars(user) if (a.archived_at is not None) == archived]
+
+
+def _visible_avatars(user: str | None) -> tuple[Avatar, ...]:
+    """Everything this user sees, active and archived (what the cache holds per user)."""
     path = str(db_path())
     hit = _cache.get(path, user)
     if hit.avatars is not None and hit.fresh:
-        return list(hit.avatars)
+        return hit.avatars
     ttl = _cache_ttl()
     with connect() as conn:
         epoch, version = conn.execute("SELECT epoch, version FROM avatars_version").fetchone()
         token = (epoch, version)
         if hit.avatars is not None and (current := _cache.revalidate(path, user, token, ttl)) is not None:
-            return list(current)  # nothing changed since it was cached: one row read, not the whole query
+            return current  # nothing changed since it was cached: one row read, not the whole query
         rows = conn.execute(f"SELECT * FROM avatars WHERE {_VISIBLE} ORDER BY created_at, rowid", {"user": user}).fetchall()
     avatars = tuple(_row_to_avatar(r) for r in rows)
     _cache.put(path, user, avatars, token, hit.generation, ttl)
-    return list(avatars)
+    return avatars
 
 
 def get_avatar(slug: str, user: str | None = None) -> Avatar | None:
-    return next((a for a in list_avatars(user) if a.slug == slug), None)
+    """Active or archived."""
+    return next((a for a in _visible_avatars(user) if a.slug == slug), None)
 
 
 def _visible_row(conn: sqlite3.Connection, slug: str, user: str | None) -> sqlite3.Row | None:
@@ -126,6 +149,45 @@ def update_avatar(slug: str, patch: AvatarUpdate, user: str | None = None) -> Av
         row = conn.execute("SELECT * FROM avatars WHERE slug = ?", (slug,)).fetchone()
     _cache.invalidate(str(db_path()))
     return _row_to_avatar(row)
+
+
+def set_archived(slug: str, user: str | None, archived: bool) -> Avatar | None:
+    """Archive or restore one of the user's own avatars. None when missing or another user's; doing it twice is fine."""
+    with connect() as conn:
+        row = _visible_row(conn, slug, user)
+        if row is None:
+            return None
+        if row["owner"] is None:
+            raise SharedAvatarError(slug)
+        if (row["archived_at"] is not None) != archived:
+            now = _now()
+            conn.execute(
+                "UPDATE avatars SET archived_at = :archived_at, updated_at = :now WHERE slug = :slug",
+                {"archived_at": now if archived else None, "now": now, "slug": slug},
+            )
+        row = conn.execute("SELECT * FROM avatars WHERE slug = ?", (slug,)).fetchone()
+    _cache.invalidate(str(db_path()))
+    return _row_to_avatar(row)
+
+
+def delete_avatar(slug: str, user: str | None) -> bool:
+    """Delete one of the user's own archived avatars for good. False when missing or another user's."""
+    with connect() as conn:
+        row = _visible_row(conn, slug, user)
+        if row is None:
+            return False
+        if row["owner"] is None:
+            raise SharedAvatarError(slug)
+        if row["archived_at"] is None:
+            raise NotArchivedError(slug)
+        conn.execute("DELETE FROM avatars WHERE slug = ?", (slug,))
+        # A conversation still pointing at it must not pick it up again if the slug is ever reused.
+        conn.execute(
+            "UPDATE sessions SET current_slug = NULL, pinned = 0 WHERE username = ? AND current_slug = ?",
+            (row["owner"], slug),
+        )
+    _cache.invalidate(str(db_path()))
+    return True
 
 
 def list_users() -> list[User]:

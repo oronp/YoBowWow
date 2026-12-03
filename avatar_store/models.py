@@ -70,6 +70,7 @@ class Avatar(AvatarFields):
     slug: Slug
     origin: Origin
     owner: str | None = Field(default=None, description="The user it belongs to; None for a shared starter.")
+    archived_at: str | None = Field(default=None, description="When it was archived; None while active.")
     created_at: str
     updated_at: str
 

@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS avatars (
     origin          TEXT NOT NULL CHECK (origin IN ('seed', 'user', 'agent')),
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL,
-    owner           TEXT REFERENCES users(username)  -- NULL: a starter, shared by every user
+    owner           TEXT REFERENCES users(username),  -- NULL: a starter, shared by every user
+    archived_at     TEXT  -- NULL: active; set: archived (hidden from routing, still in the UI)
 )
 """
 
@@ -69,7 +70,7 @@ BEGIN UPDATE avatars_version SET version = version + 1; END
 
 # Stamped in the file (PRAGMA user_version) once everything above exists, so connect() only reads it.
 # Raise it when the schema changes: every DB then gets prepared again, once.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: archived_at
 
 
 def db_path() -> Path:
@@ -100,6 +101,7 @@ def _prepare(conn: sqlite3.Connection) -> None:
     conn.execute(SCHEMA)
     conn.execute(SESSIONS_SCHEMA)
     _add_owner_column(conn)
+    _add_archived_column(conn)
     conn.execute(VERSION_SCHEMA)
     conn.execute(VERSION_SEED)
     for trigger in VERSION_TRIGGERS:
@@ -114,6 +116,13 @@ def _add_owner_column(conn: sqlite3.Connection) -> None:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(avatars)")}
     if "owner" not in columns:
         conn.execute("ALTER TABLE avatars ADD COLUMN owner TEXT REFERENCES users(username)")
+
+
+def _add_archived_column(conn: sqlite3.Connection) -> None:
+    """A DB made before archiving existed has no archived_at column. Its avatars stay active."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(avatars)")}
+    if "archived_at" not in columns:
+        conn.execute("ALTER TABLE avatars ADD COLUMN archived_at TEXT")
 
 
 def _seed_if_empty(conn: sqlite3.Connection) -> None:
