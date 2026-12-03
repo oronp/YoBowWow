@@ -1,4 +1,4 @@
-from avatar_store import repo
+from avatar_store import AvatarCreate, repo
 from avatar_store.sessions import get_session
 from selector import Settings
 from selector.decider import KIND_QUESTION, QUESTION
@@ -104,6 +104,20 @@ def test_a_deleted_or_hidden_current_avatar_is_forgotten():
     assert result.switched is False
     assert get_session("bob", "s1").current_slug == "explainer"
     assert get_session("alice", "s1").current_slug == "boris"
+
+
+def test_an_archived_pinned_avatar_is_forgotten():
+    repo.create_avatar(
+        AvatarCreate(name="Release Poet", when_to_use="Release notes.", stance="s", voice="v", cares_about=["c"]),
+        owner="tester",
+    )
+    turn("use the release poet", FakeDecider())
+    assert get_session("tester", "s1").current_slug == "release-poet"
+    repo.set_archived("release-poet", "tester", archived=True)
+    result = turn("add a button", FakeDecider(boris=0.9))
+    assert result.slug == "boris" and result.switched is False
+    session = get_session("tester", "s1")
+    assert session.current_slug == "boris" and session.pinned is False
 
 
 def test_no_session_id_is_stateless():

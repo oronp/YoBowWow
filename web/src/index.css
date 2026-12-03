@@ -54,6 +54,8 @@ p { margin: 0; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: white; }
 .btn.ghost:hover { border-color: var(--accent); }
 .btn:disabled { opacity: 0.5; cursor: default; }
+.btn.danger { border-color: var(--danger); color: var(--danger); }
+.btn.danger:hover { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
 
 .lede { color: var(--muted); max-width: 680px; margin-bottom: 20px; }
 .muted { color: var(--muted); }
@@ -69,10 +71,15 @@ p { margin: 0; }
 .card-foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; gap: 8px; flex-wrap: wrap; }
 .card-new { align-items: center; justify-content: center; border-style: dashed; color: var(--muted); min-height: 160px; }
 .card-plus { font-size: 2rem; line-height: 1; }
+.card.archived { opacity: 0.65; border-style: dashed; }
+.card.archived:hover { opacity: 1; }
+.section-title { font-size: 1.1rem; margin: 36px 0 4px; }
+.section-lede { font-size: 0.9rem; margin-bottom: 16px; }
 
 .badge { display: inline-block; font-size: 0.72rem; padding: 1px 8px; border-radius: 999px; background: var(--ignore); color: var(--ignore-text); }
 .badge.origin-agent { background: var(--accent-soft); color: var(--accent); }
 .badge.origin-user { background: var(--care); color: var(--care-text); }
+.badge.archived { background: var(--border); color: var(--muted); }
 
 .influence { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; }
 .meter { display: inline-flex; gap: 2px; }
@@ -94,6 +101,7 @@ p { margin: 0; }
 .actions { display: flex; gap: 8px; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
 .when-panel { border-left: 4px solid var(--accent); }
+.archived-banner { background: var(--ignore); color: var(--ignore-text); border-radius: 8px; padding: 10px 14px; font-size: 0.92rem; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 blockquote { margin: 12px 0 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--muted); font-style: italic; }
 .prompt { margin: 12px 0 0; padding: 14px; background: var(--bg); border-radius: 8px; font-size: 0.82rem; white-space: pre-wrap; max-height: 420px; overflow: auto; }

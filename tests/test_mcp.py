@@ -18,12 +18,12 @@ def text(result):
     return "".join(getattr(c, "text", "") for c in result.content)
 
 
-def test_lists_exactly_three_tools():
+def test_lists_exactly_four_tools():
     async def run():
         async with Client(mcp) as client:
             return [t.name for t in (await client.list_tools()).tools]
 
-    assert sorted(asyncio.run(run())) == ["create_avatar", "get_avatar", "list_avatars"]
+    assert sorted(asyncio.run(run())) == ["archive_avatar", "create_avatar", "get_avatar", "list_avatars"]
 
 
 def test_list_avatars():
@@ -86,3 +86,28 @@ def test_create_avatar_rejects_invalid_and_duplicate():
     )
     assert dup.is_error
     assert "already exists" in text(dup)
+
+
+def test_archive_avatar_takes_it_out_of_the_library():
+    repo.create_avatar(
+        AvatarCreate(name="Release Poet", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]),
+        origin="agent",
+        owner="tester",
+    )
+    result = call("archive_avatar", {"slug": "release-poet"})
+    assert not result.is_error, text(result)
+    assert "Archived 'release-poet'" in text(result)
+    assert repo.get_avatar("release-poet", "tester").archived_at is not None
+    assert "release-poet" not in text(call("list_avatars"))
+    archived = call("get_avatar", {"slug": "release-poet"})
+    assert archived.is_error and "archived" in text(archived)
+    again = call("archive_avatar", {"slug": "release-poet"})
+    assert again.is_error and "already archived" in text(again)
+
+
+def test_archive_avatar_refuses_starters_and_unknown_slugs():
+    starter = call("archive_avatar", {"slug": "boris"})
+    assert starter.is_error and "starter" in text(starter)
+    assert repo.get_avatar("boris", "tester").archived_at is None
+    missing = call("archive_avatar", {"slug": "nope"})
+    assert missing.is_error and "Known slugs" in text(missing)

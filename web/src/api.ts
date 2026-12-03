@@ -20,6 +20,7 @@ export interface Avatar extends AvatarFields {
   slug: string
   origin: Origin
   owner: string | null
+  archived_at: string | null
   created_at: string
   updated_at: string
 }
@@ -46,6 +47,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await res.json().catch(() => null)
     throw new ApiError(formatError(body) ?? `Request failed (${res.status})`)
   }
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
 
@@ -63,12 +65,16 @@ function formatError(body: unknown): string | null {
 
 export const api = {
   list: () => request<Avatar[]>('/api/avatars'),
+  listArchived: () => request<Avatar[]>('/api/avatars?archived=true'),
   get: (slug: string) => request<Avatar>(`/api/avatars/${slug}`),
   prompt: (slug: string) => request<{ prompt: string }>(`/api/avatars/${slug}/prompt`),
   create: (data: AvatarFields) =>
     request<Avatar>('/api/avatars', { method: 'POST', body: JSON.stringify(data) }),
   update: (slug: string, data: Partial<AvatarFields>) =>
     request<Avatar>(`/api/avatars/${slug}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  archive: (slug: string) => request<Avatar>(`/api/avatars/${slug}/archive`, { method: 'POST' }),
+  restore: (slug: string) => request<Avatar>(`/api/avatars/${slug}/restore`, { method: 'POST' }),
+  remove: (slug: string) => request<void>(`/api/avatars/${slug}`, { method: 'DELETE' }),
   users: () => request<User[]>('/api/users'),
   signUp: (username: string) => request<User>('/api/users', { method: 'POST', body: JSON.stringify({ username }) }),
   agentUser: () => request<AgentUser>('/api/agent'),

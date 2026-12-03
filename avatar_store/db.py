@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS avatars (
     origin          TEXT NOT NULL CHECK (origin IN ('seed', 'user', 'agent')),
     created_at      TEXT NOT NULL,
     updated_at      TEXT NOT NULL,
-    owner           TEXT REFERENCES users(username)  -- NULL: a starter, shared by every user
+    owner           TEXT REFERENCES users(username),  -- NULL: a starter, shared by every user
+    archived_at     TEXT  -- NULL: active; set: archived (hidden from routing, still in the UI)
 )
 """
 
@@ -66,6 +67,7 @@ def connect() -> Iterator[sqlite3.Connection]:
         conn.execute(SCHEMA)
         conn.execute(SESSIONS_SCHEMA)
         _add_owner_column(conn)
+        _add_archived_column(conn)
         _seed_if_empty(conn)
         yield conn
         conn.commit()
@@ -78,6 +80,13 @@ def _add_owner_column(conn: sqlite3.Connection) -> None:
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(avatars)")}
     if "owner" not in columns:
         conn.execute("ALTER TABLE avatars ADD COLUMN owner TEXT REFERENCES users(username)")
+
+
+def _add_archived_column(conn: sqlite3.Connection) -> None:
+    """A DB made before archiving existed has no archived_at column. Its avatars stay active."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(avatars)")}
+    if "archived_at" not in columns:
+        conn.execute("ALTER TABLE avatars ADD COLUMN archived_at TEXT")
 
 
 def _seed_if_empty(conn: sqlite3.Connection) -> None:
