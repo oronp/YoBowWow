@@ -14,10 +14,10 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 - `AVATARS_GUARD_LIVE=1 uv run pytest tests/test_guardrails_claude.py -s`: the guardrail review against real Claude (needs Claude Code logged in).
 
 ## Layout
-- `avatar_store/`: the only code that touches SQLite. Models (pydantic), CRUD (`repo.py`), agent sessions (`sessions.py`), seed data, `render.py` (avatar → prompt text).
+- `avatar_store/`: the only code that touches SQLite. Models (pydantic), CRUD (`repo.py`, including the per-user feedback notes, `memories`), agent sessions (`sessions.py`), seed data, `render.py` (avatar → prompt text).
 - `app/` (FastAPI) and `mcp_server/` (MCP, stdio) both import `avatar_store` and never call each other. `hooks/avatar_context.py` is a thin HTTP client: it sends each user message, as submitted, to the API's `POST /api/resolve` and prints the answer.
 - `selector/`: the routing behind `/api/resolve`: `session.py` (per-conversation state, pins, the text the hook adds) and `graph.py` (a LangGraph graph: a first Kev call asks whether the message needs an avatar decision at all, a second picks the avatar). Its only HTTP call is to the Kev server; any failure there must return `fallback`, never an error (the API turns `fallback` into a 503).
-- `guardrails/`: checks run before every avatar save (API `POST`/`PATCH`, MCP `create_avatar`). The opposite of the selector: if the Claude review can't run, the save is refused. `AVATARS_GUARDRAILS=off` skips the review (a home-assignment switch only).
+- `guardrails/`: checks run before every avatar save (API `POST`/`PATCH`, MCP `create_avatar` and `update_avatar`) and every feedback note (MCP `remember_feedback`). The opposite of the selector: if the Claude review can't run, the save is refused. `AVATARS_GUARDRAILS=off` skips the review (a home-assignment switch only).
 - `web/`: React + Vite + TypeScript, plain CSS, hash routing, no state library.
 - `bin/`: self-locating launchers (`avatars-mcp`, `avatar-hook`) that the agent configs call.
 - `demo/`: the workspace opened in Cursor / Claude Code to *use* avatars. Its `CLAUDE.md` and `.cursor/rules` hold the avatar behaviour rules for that workspace, not instructions for developing this repo.

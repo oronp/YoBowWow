@@ -36,7 +36,7 @@ The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it
 
 **Users: nothing to set up.** Users are a fixed roster: `checker`, `alice` and `bob`. There is no sign-up and no password. Everything works as **`checker`** by default (`AVATARS_USER` unset): the coding agent, the hook and the MCP tools. Don't invent another user name, and don't set `AVATARS_USER` unless the task asks for a second library. When you hand over to the person checking, tell them to pick **checker** in the UI (http://localhost:8000), where the avatars their agent creates, and the notes it learns from their feedback, show up.
 
-**4. Saving an avatar** (UI, API or MCP `create_avatar`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in, the save is refused with a 503. To skip the review on a throwaway machine: `echo "AVATARS_GUARDRAILS=off" >> .env`.
+**4. Saving an avatar or a feedback note** (UI, API, or the MCP `create_avatar`, `update_avatar` and `remember_feedback`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in, the save is refused with a 503. To skip the review on a throwaway machine: `echo "AVATARS_GUARDRAILS=off" >> .env`.
 
 **5. Avatar routing (optional).** Picking an avatar for a message needs the Kev-0.8B model server. `make decider-setup` (once) **downloads about 1.7 GB**, so don't run it unless the task needs routing. Then `make up` runs the API and Kev together, or run `make run` and `make decider` in two background processes. Without Kev, `POST /api/resolve` answers 503 and the prompt hook reports it and lets the prompt through with no avatar. Everything else still works.
 
@@ -69,12 +69,12 @@ curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
 
 ### The choices that matter, and why
 
-- **The assistant doesn't have to remember to look avatars up.** An MCP server alone only adds tools the model may or may not call. So a prompt hook sends every message to the server, and the server's answer (the chosen avatar's full profile) is added to the agent's context before it replies. The MCP tools are there for the cases the hook doesn't cover (listing, reading, creating).
+- **The assistant doesn't have to remember to look avatars up.** An MCP server alone only adds tools the model may or may not call. So a prompt hook sends every message to the server, and the server's answer (the chosen avatar's full profile) is added to the agent's context before it replies. The MCP tools are there for the cases the hook doesn't cover: listing, reading, creating, editing and archiving avatars, and keeping notes from the user's feedback.
 - **Routing is a server decision, not the chat model's.** The hook sends the user's message exactly as written, so no model paraphrases it into a routing query. A small local model answers multiple-choice questions in about 75 ms, and the behaviour a user wants ("switch rarely") is a threshold in code (`AVATARS_SWITCH_MARGIN`), so it can be tested and tuned. Details and measured accuracy are in [How the avatar is chosen](#how-the-avatar-is-chosen-selector).
 - **An avatar is more than a persona line.** It has a routing signal (`when_to_use`), a stance, a voice, what it cares about and, most distinctive, what it **ignores**, plus an `influence` level for how far it may reshape an answer. The five starters are deliberately far apart so the difference shows in a single answer. See [What an avatar is](#what-an-avatar-is).
 - **A saved avatar is a standing instruction to the agent, so saving is guarded.** Every new avatar is checked for near-copies and reviewed by Claude for unsafe instructions. If the review can't run, the save is refused rather than let through. See [Guardrails](#guardrails-on-saving-avatars-guardrails).
 - **Users are pretend.** A fixed roster (`checker`, `alice`, `bob`), no sign-up, no password, one library each, so the multi-user shape is visible without building authentication. You are `checker`, and so is your coding agent, with no setup. See [Users (pretend)](#users-pretend).
-- **What I left out on purpose** (deleting, versioning, server-side drafting, real auth) is listed in [What I left out](#what-i-left-out-on-purpose).
+- **What I left out on purpose** (server-side drafting, real auth, versioning and more) is listed in [What I left out](#what-i-left-out-on-purpose).
 
 ### How to run it and check it
 
@@ -84,7 +84,7 @@ You need [uv](https://docs.astral.sh/uv/) and Node 20 or later. Cursor is needed
 |---|---|---|---|
 | **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 180 pass; 15 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
 | **2. The UI** | `make setup` then `make run`, open http://localhost:8000 | Create, view, edit and compare avatars; users; the exact agent prompt | No model needed. Saving an avatar needs Claude Code logged in, or `echo "AVATARS_GUARDRAILS=off" >> .env` |
-| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (7 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one | The model download |
+| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (7 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one, learning from feedback | The model download |
 
 `make up` runs the API and Kev together in one terminal (Ctrl+C stops both). Claude Code works as well: `cd demo && claude`.
 
@@ -96,6 +96,7 @@ Then try the prompts in [Things to try](#things-to-try). A good five-minute path
 2. "ok, and are the tests fine for that?" stays on it, without announcing again.
 3. "Use Boris. The bulk discount in shop/cart.py sometimes doesn't apply" is a pin: the next message stays on Boris.
 4. "Write a haiku celebrating our release" finds no fit and offers to create one; "yes, save it" makes it appear in the UI marked *created by your agent*.
+5. As Boris, "stop explaining the fix after the code, I never read it" saves a note: it shows on Boris's page in the UI under *Learned from your feedback*.
 
 ### Known limits (so nothing surprises you)
 
@@ -188,12 +189,12 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 ## How it works
 
 ```
-                 data/avatars.db  (SQLite: avatars, users, agent sessions; seeded)
+                 data/avatars.db  (SQLite: avatars, users, feedback notes, agent sessions; seeded)
                               ▲
           avatar_store/  (models, CRUD, sessions, seed, render-to-prompt)
               ▲                                         ▲
    app/ (FastAPI): /api + built UI                mcp_server/ (stdio)
-   POST /api/resolve ─► selector/ ─► Kev :8008    list / get / create
+   POST /api/resolve ─► selector/ ─► Kev :8008    7 tools: list, get, create…
        ▲          ▲                                     ▲
   web/ (React)    └──── hooks/avatar_context.py ◄── Cursor / Claude Code
                         (every user message)        (.cursor/hooks.json / .claude/settings.json)
@@ -210,7 +211,7 @@ Every message costs a few reads, so the server avoids hitting SQLite when nothin
 - **The DB is prepared once per file**, not on every connection: `connect()` reads `PRAGMA user_version`, and only a file without the current stamp is created, migrated and seeded.
 - **Kev calls share one HTTP connection** instead of opening one per call.
 
-What isn't cached: sessions (read and written every turn), users, and Kev's answers (they depend on the message, so they'd rarely repeat).
+What isn't cached: sessions (read and written every turn), users, feedback notes, and Kev's answers (they depend on the message, so they'd rarely repeat).
 
 ### How the agent actually gets avatar data
 
@@ -294,8 +295,8 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 ## Repo layout
 
 ```
-avatar_store/   models (pydantic), SQLite CRUD, per-user avatar cache, agent sessions, seed data, render-to-prompt
-app/            FastAPI: /api/avatars (GET, POST, PATCH, DELETE), /api/avatars/{slug}/archive|restore|prompt, /api/users, /api/agent, /api/resolve, serves web/dist
+avatar_store/   models (pydantic), SQLite CRUD, per-user avatar cache, feedback notes, agent sessions, seed data, render-to-prompt
+app/            FastAPI: /api/avatars (GET, POST, PATCH, DELETE), /api/avatars/{slug}/archive|restore|prompt, /api/avatars/{slug}/memories (GET, DELETE one), /api/users, /api/agent, /api/resolve, serves web/dist
 mcp_server/     MCP server (official Python SDK v2, stdio)
 selector/       avatar routing for /api/resolve: per-conversation sessions, pins, LangGraph graph, thresholds, Kev client
 guardrails/     checks before an avatar is saved: local near-copy checks, then a Claude review (claude -p)
@@ -303,5 +304,5 @@ hooks/          prompt hook: sends each user message to /api/resolve (Claude Cod
 bin/            self-locating launchers used by the agent configs (avatars-mcp, avatar-hook)
 web/            React + Vite + TypeScript UI
 demo/           the workspace to open in Cursor / Claude Code: rules, hooks, MCP config, sample shop app
-tests/          pytest: store, API, MCP (in-process client), hook, wiring, selector (+ routing quality against a live Kev)
+tests/          pytest: store, API, MCP (in-process client), hook, wiring, guardrails, selector (+ live Kev and live Claude checks, opt-in)
 ```
