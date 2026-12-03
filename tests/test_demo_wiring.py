@@ -15,6 +15,21 @@ def test_cursor_rule_matches_shared_rules():
     assert body == (DEMO / "AVATAR_RULES.md").read_text(encoding="utf-8")
 
 
+def test_rules_route_through_resolve_avatar_and_the_skill():
+    rules = (DEMO / "AVATAR_RULES.md").read_text(encoding="utf-8")
+    assert "resolve_avatar" in rules
+    assert "create-avatar" in rules
+
+
+def test_create_avatar_skill_is_discoverable():
+    # Claude Code loads demo/.claude/skills; Cursor also reads .claude/skills.
+    skill = (DEMO / ".claude" / "skills" / "create-avatar" / "SKILL.md").read_text(encoding="utf-8")
+    _, frontmatter, body = skill.split("---\n", 2)
+    assert "name: create-avatar" in frontmatter
+    assert "description:" in frontmatter
+    assert "create_avatar" in body
+
+
 def test_claude_md_imports_shared_rules():
     assert "@AVATAR_RULES.md" in (DEMO / "CLAUDE.md").read_text(encoding="utf-8")
 

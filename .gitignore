@@ -6,6 +6,10 @@ __pycache__/
 
 # Local data
 data/
+.env
+
+# Kev decision-model server (make decider-setup)
+.kev/
 
 # Web
 web/node_modules/
