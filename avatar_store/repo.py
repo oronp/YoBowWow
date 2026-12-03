@@ -10,11 +10,15 @@ import sqlite3
 import unicodedata
 from datetime import datetime, timezone
 
-from avatar_store.db import connect
+from avatar_store.cache import DEFAULT_TTL, AvatarCache
+from avatar_store.db import connect, db_path
 from avatar_store.models import Avatar, AvatarCreate, AvatarUpdate, Origin, User
+from avatar_store.settings import setting
 
 _LIST_FIELDS = ("cares_about", "ignores")
 _VISIBLE = "(owner IS NULL OR owner = :user)"
+
+_cache = AvatarCache()  # what list_avatars returns; every write in this file empties it (see cache.py)
 
 
 class AvatarExistsError(ValueError):
@@ -40,16 +44,37 @@ def _row_to_avatar(row: sqlite3.Row) -> Avatar:
     return Avatar(**data)
 
 
+def _cache_ttl() -> float:
+    """AVATARS_CACHE_TTL: seconds a process trusts its cached avatars before checking the DB again (0: always check)."""
+    raw = setting("AVATARS_CACHE_TTL", str(DEFAULT_TTL))
+    try:
+        ttl = float(raw)
+    except ValueError:
+        ttl = -1.0
+    if ttl < 0:
+        raise ValueError(f"AVATARS_CACHE_TTL must be a number of seconds, 0 or more (got '{raw}').")
+    return ttl
+
+
 def list_avatars(user: str | None = None) -> list[Avatar]:
+    path = str(db_path())
+    hit = _cache.get(path, user)
+    if hit.avatars is not None and hit.fresh:
+        return list(hit.avatars)
+    ttl = _cache_ttl()
     with connect() as conn:
+        epoch, version = conn.execute("SELECT epoch, version FROM avatars_version").fetchone()
+        token = (epoch, version)
+        if hit.avatars is not None and (current := _cache.revalidate(path, user, token, ttl)) is not None:
+            return list(current)  # nothing changed since it was cached: one row read, not the whole query
         rows = conn.execute(f"SELECT * FROM avatars WHERE {_VISIBLE} ORDER BY created_at, rowid", {"user": user}).fetchall()
-    return [_row_to_avatar(r) for r in rows]
+    avatars = tuple(_row_to_avatar(r) for r in rows)
+    _cache.put(path, user, avatars, token, hit.generation, ttl)
+    return list(avatars)
 
 
 def get_avatar(slug: str, user: str | None = None) -> Avatar | None:
-    with connect() as conn:
-        row = _visible_row(conn, slug, user)
-    return _row_to_avatar(row) if row else None
+    return next((a for a in list_avatars(user) if a.slug == slug), None)
 
 
 def _visible_row(conn: sqlite3.Connection, slug: str, user: str | None) -> sqlite3.Row | None:
@@ -80,7 +105,9 @@ def create_avatar(data: AvatarCreate, origin: Origin = "user", owner: str | None
     with connect() as conn:
         if owner is not None:
             _insert_user(conn, owner)
-        return insert_avatar(conn, data, origin, owner)
+        avatar = insert_avatar(conn, data, origin, owner)
+    _cache.invalidate(str(db_path()))
+    return avatar
 
 
 def update_avatar(slug: str, patch: AvatarUpdate, user: str | None = None) -> Avatar | None:
@@ -97,6 +124,7 @@ def update_avatar(slug: str, patch: AvatarUpdate, user: str | None = None) -> Av
             assignments = ", ".join(f"{k} = :{k}" for k in changes)
             conn.execute(f"UPDATE avatars SET {assignments} WHERE slug = :slug", {**changes, "slug": slug})
         row = conn.execute("SELECT * FROM avatars WHERE slug = ?", (slug,)).fetchone()
+    _cache.invalidate(str(db_path()))
     return _row_to_avatar(row)
 
 
