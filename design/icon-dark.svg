@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 276 276" role="img" aria-labelledby="icon-dark-title">
+  <title id="icon-dark-title">Nirby dark mode app icon</title>
+  <defs>
+    <linearGradient id="icon-dark-body-fill" x1="90" y1="62" x2="140" y2="251" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9863E2"/>
+      <stop offset=".57" stop-color="#7954C5"/>
+      <stop offset="1" stop-color="#5C43AC"/>
+    </linearGradient>
+    <linearGradient id="icon-dark-front-fill" x1="130" y1="70" x2="151" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A06CE5"/>
+      <stop offset=".55" stop-color="#9163D8"/>
+      <stop offset="1" stop-color="#7754BE"/>
+    </linearGradient>
+    <linearGradient id="icon-dark-ray-fill" x1="193" y1="30" x2="224" y2="98" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD02D"/>
+      <stop offset="1" stop-color="#FFC20B"/>
+    </linearGradient>
+    <radialGradient id="icon-dark-sky" cx="103" cy="84" r="198" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1 0 0 1.08 0 -8)">
+      <stop stop-color="#2B1E55"/>
+      <stop offset=".55" stop-color="#21183F"/>
+      <stop offset="1" stop-color="#15112C"/>
+    </radialGradient>
+    <radialGradient id="icon-dark-sky-glow" cx="160" cy="232" r="108" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#493078" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#493078" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g id="icon-dark-background">
+    <rect id="icon-dark-tile" width="276" height="276" rx="75" fill="url(#icon-dark-sky)"/>
+    <rect id="icon-dark-tile-glow" width="276" height="276" rx="75" fill="url(#icon-dark-sky-glow)"/>
+  </g>
+  <g id="icon-dark-mascot">
+    <g id="icon-dark-body">
+      <path id="icon-dark-silhouette" fill="url(#icon-dark-body-fill)" stroke="#080612" stroke-width="7.5" stroke-linejoin="round"
+        d="M 124,61
+      C 146,61 170,76 190,98
+      C 206,116 210,130 232,140
+      C 243,146 247,151 242,163
+      C 237,174 225,181 211,184
+      C 215,205 213,235 197,241
+      C 180,248 154,236 142,220
+      C 128,234 104,244 89,242
+      C 65,240 57,225 75,191
+      C 59,195 43,190 36,181
+      C 29,170 36,161 47,154
+      C 65,143 75,133 84,105
+      C 93,79 106,62 124,61 Z"/>
+      <path id="icon-dark-front" fill="url(#icon-dark-front-fill)"
+        d="M 109,72
+      C 120,59 147,69 161,78
+      C 184,92 199,116 211,129
+      C 221,138 240,145 240,153
+      C 240,164 225,170 204,173
+      C 208,193 203,218 198,224
+      C 183,232 165,219 154,199
+      C 140,217 117,227 105,225
+      C 93,224 89,214 96,194
+      C 102,175 91,177 85,173
+      C 75,169 77,160 84,149
+      C 98,127 100,101 104,84
+      C 106,79 107,75 109,72 Z"/>
+      <path id="icon-dark-highlight" fill="#C49AFB" opacity=".85"
+        d="M 94,90 C 105,72 116,64 130,65
+      C 153,66 177,86 192,104
+      C 175,88 152,73 130,70
+      C 115,68 103,77 94,90 Z"/>
+      <g id="icon-dark-creases" fill="#080612">
+        <path id="icon-dark-arm-left-crease" d="M 74,188 C 82,186 86,190 80,193 L 69,196 Z"/>
+        <path id="icon-dark-arm-right-crease" d="M 206,170 C 206,165 210,164 213,170 C 215,176 216,183 216,190 L 209,190 C 209,183 208,176 206,170 Z"/>
+        <path id="icon-dark-leg-crease" d="M 139,219 C 144,212 150,206 153,200 C 155,196 160,197 158,201 C 155,210 151,218 146,224 Z"/>
+      </g>
+    </g>
+    <g id="icon-dark-eyes" fill="#FFFFFF">
+      <ellipse id="icon-dark-eye-left" cx="138.5" cy="123" rx="7" ry="12.7" transform="rotate(-18 138.5 123)"/>
+      <ellipse id="icon-dark-eye-right" cx="168" cy="114" rx="7.3" ry="13.2" transform="rotate(-19 168 114)"/>
+    </g>
+    <g id="icon-dark-cheeks" fill="#FFD54B">
+      <ellipse id="icon-dark-cheek-left" cx="116" cy="147.5" rx="16.3" ry="10.2" transform="rotate(-15 116 147.5)"/>
+      <ellipse id="icon-dark-cheek-right" cx="188" cy="133.5" rx="14.4" ry="9.1" transform="rotate(-14 188 133.5)"/>
+    </g>
+  </g>
+  <g id="icon-dark-rays" fill="url(#icon-dark-ray-fill)">
+    <path id="icon-dark-ray-1" d="M 183,61 L 189,38 C 190,33 195,31 199,33 C 203,35 205,39 203,44 L 194,66 C 192,71 189,72 186,70 C 183,69 181,65 183,61 Z"/>
+    <path id="icon-dark-ray-2" d="M 202,72 L 220,54 C 224,50 229,51 232,54 C 235,58 233,62 230,65 L 209,80 C 205,83 202,82 200,80 C 198,78 199,75 202,72 Z"/>
+    <path id="icon-dark-ray-3" d="M 214,87 L 233,82 C 238,81 242,84 242,88 C 243,92 240,95 235,96 L 215,98 C 211,98 209,96 209,93 C 209,90 211,88 214,87 Z"/>
+  </g>
+</svg>
