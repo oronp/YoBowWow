@@ -53,19 +53,31 @@ def default_judge(settings: Settings) -> Judge | None:
     return ClaudeCliJudge(settings.model, settings.timeout) if settings.enabled else None
 
 
-def check_new(data: AvatarFields, *, judge: Judge | None | object = _DEFAULT, settings: Settings | None = None) -> None:
-    """Raise GuardrailError if this new avatar must not be saved."""
-    _check(data, repo.list_avatars(), judge, settings)
+def check_new(
+    data: AvatarFields,
+    *,
+    user: str | None = None,
+    judge: Judge | None | object = _DEFAULT,
+    settings: Settings | None = None,
+) -> None:
+    """Raise GuardrailError if this new avatar must not be saved to this user's library."""
+    _check(data, repo.list_avatars(user), judge, settings)
 
 
 def check_update(
-    slug: str, patch: AvatarUpdate, *, judge: Judge | None | object = _DEFAULT, settings: Settings | None = None
+    slug: str,
+    patch: AvatarUpdate,
+    *,
+    user: str | None = None,
+    judge: Judge | None | object = _DEFAULT,
+    settings: Settings | None = None,
 ) -> None:
     """Raise GuardrailError if the avatar after this edit must not be saved.
 
-    Does nothing for an unknown slug (the caller answers 404) or when no guarded field changes.
+    Checks against the avatars this user sees (starters and their own). Does nothing for an
+    unknown slug or another user's avatar (the caller answers 404) or when no guarded field changes.
     """
-    avatars = repo.list_avatars()
+    avatars = repo.list_avatars(user)
     current = next((a for a in avatars if a.slug == slug), None)
     if current is None:
         return

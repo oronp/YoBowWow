@@ -1,3 +1,5 @@
+import { currentUser } from './user.ts'
+
 export type Influence = 'light' | 'balanced' | 'full'
 export type Origin = 'seed' | 'user' | 'agent'
 
@@ -17,16 +19,28 @@ export interface Avatar extends AvatarFields {
   emoji: string
   slug: string
   origin: Origin
+  owner: string | null
   created_at: string
   updated_at: string
+}
+
+export interface User {
+  username: string
+  created_at: string
+}
+
+export interface AgentUser {
+  user: string | null
+  error: string | null
 }
 
 export class ApiError extends Error {}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const user = currentUser()
   const res = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers: { 'Content-Type': 'application/json', ...(user && { 'X-Avatar-User': user }), ...init?.headers },
   })
   if (!res.ok) {
     const body = await res.json().catch(() => null)
@@ -55,6 +69,9 @@ export const api = {
     request<Avatar>('/api/avatars', { method: 'POST', body: JSON.stringify(data) }),
   update: (slug: string, data: Partial<AvatarFields>) =>
     request<Avatar>(`/api/avatars/${slug}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  users: () => request<User[]>('/api/users'),
+  signUp: (username: string) => request<User>('/api/users', { method: 'POST', body: JSON.stringify({ username }) }),
+  agentUser: () => request<AgentUser>('/api/agent'),
 }
 
 export const INFLUENCE_HELP: Record<Influence, string> = {
@@ -64,7 +81,7 @@ export const INFLUENCE_HELP: Record<Influence, string> = {
 }
 
 export const ORIGIN_LABEL: Record<Origin, string> = {
-  seed: 'starter',
+  seed: 'shared starter',
   user: 'created by you',
-  agent: 'created by the agent',
+  agent: 'created by your agent',
 }

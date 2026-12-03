@@ -36,7 +36,7 @@ export default function AvatarForm({ slug }: { slug?: string }) {
     api
       .get(slug)
       .then((a) => {
-        const { slug: _s, origin: _o, created_at: _c, updated_at: _u, emoji: _e, ...fields } = a
+        const { slug: _s, origin: _o, owner: _w, created_at: _c, updated_at: _u, emoji: _e, ...fields } = a
         setForm(fields)
       })
       .catch((e: Error) => setError(e.message))

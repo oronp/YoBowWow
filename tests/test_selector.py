@@ -102,6 +102,19 @@ def test_new_avatars_are_scored_right_away():
     assert run(decider=decider).slug == "release-poet"
 
 
+def test_only_the_users_avatars_are_scored():
+    repo.create_avatar(
+        AvatarCreate(name="Release Poet", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]),
+        origin="user",
+        owner="alice",
+    )
+    decider = FakeDecider()
+    resolve("hi", decider=decider, settings=SETTINGS, user="bob")
+    resolve("hi", decider=decider, settings=SETTINGS, user="alice")
+    (_, bob), (_, alice) = decider.calls
+    assert "release-poet" not in bob and "release-poet" in alice
+
+
 def test_no_decider_is_fallback_with_index():
     result = run()
     assert result.status == "fallback"
@@ -115,7 +128,7 @@ def test_decider_failure_is_fallback():
 
 
 def test_empty_library_is_none_fits_without_a_model_call(monkeypatch):
-    monkeypatch.setattr(repo, "list_avatars", lambda: [])
+    monkeypatch.setattr(repo, "list_avatars", lambda user=None: [])
     decider = FakeDecider()
     result = run(decider=decider)
     assert result.status == "none_fits" and "empty" in result.reason

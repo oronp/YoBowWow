@@ -1,4 +1,4 @@
-"""SQLite connection and schema. One file, one table."""
+"""SQLite connection and schema. One file: avatars, and the (pretend) users who own them."""
 
 import os
 import sqlite3
@@ -8,6 +8,13 @@ from typing import Iterator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = REPO_ROOT / "data" / "avatars.db"
+
+USERS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    username   TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL
+)
+"""
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS avatars (
@@ -23,7 +30,8 @@ CREATE TABLE IF NOT EXISTS avatars (
     example_opening TEXT NOT NULL DEFAULT '',
     origin          TEXT NOT NULL CHECK (origin IN ('seed', 'user', 'agent')),
     created_at      TEXT NOT NULL,
-    updated_at      TEXT NOT NULL
+    updated_at      TEXT NOT NULL,
+    owner           TEXT REFERENCES users(username)  -- NULL: a starter, shared by every user
 )
 """
 
@@ -42,12 +50,21 @@ def connect() -> Iterator[sqlite3.Connection]:
     try:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")  # UI writes while MCP/hook read
+        conn.execute(USERS_SCHEMA)
         conn.execute(SCHEMA)
+        _add_owner_column(conn)
         _seed_if_empty(conn)
         yield conn
         conn.commit()
     finally:
         conn.close()
+
+
+def _add_owner_column(conn: sqlite3.Connection) -> None:
+    """A DB made before users existed has no owner column. Its avatars stay shared."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(avatars)")}
+    if "owner" not in columns:
+        conn.execute("ALTER TABLE avatars ADD COLUMN owner TEXT REFERENCES users(username)")
 
 
 def _seed_if_empty(conn: sqlite3.Connection) -> None:

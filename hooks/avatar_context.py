@@ -29,12 +29,14 @@ def detect_format(payload: dict) -> str:
 
 def build_context() -> str:
     from avatar_store import list_avatars
+    from avatar_store.identity import agent_user
     from avatar_store.render import render_index
 
+    user = agent_user()
     return (
         '<avatar-index source="avatars library, refreshed every message">\n'
-        "Avatars in this workspace (slug · name: when to use):\n"
-        f"{render_index(list_avatars())}\n\n"
+        f"Avatars for {user} (slug · name: when to use):\n"
+        f"{render_index(list_avatars(user))}\n\n"
         f"{REMINDER}\n"
         "</avatar-index>"
     )

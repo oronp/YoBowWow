@@ -1,4 +1,8 @@
-"""CRUD over the avatars table. Every function opens its own short-lived connection."""
+"""CRUD over the avatars and users tables. Every function opens its own short-lived connection.
+
+Visibility: a user sees the shared starters (owner NULL) and their own avatars, nobody else's.
+user=None sees only the starters. This file is the only place that rule lives.
+"""
 
 import json
 import re
@@ -7,9 +11,10 @@ import unicodedata
 from datetime import datetime, timezone
 
 from avatar_store.db import connect
-from avatar_store.models import Avatar, AvatarCreate, AvatarUpdate, Origin
+from avatar_store.models import Avatar, AvatarCreate, AvatarUpdate, Origin, User
 
 _LIST_FIELDS = ("cares_about", "ignores")
+_VISIBLE = "(owner IS NULL OR owner = :user)"
 
 
 class AvatarExistsError(ValueError):
@@ -35,25 +40,30 @@ def _row_to_avatar(row: sqlite3.Row) -> Avatar:
     return Avatar(**data)
 
 
-def list_avatars() -> list[Avatar]:
+def list_avatars(user: str | None = None) -> list[Avatar]:
     with connect() as conn:
-        rows = conn.execute("SELECT * FROM avatars ORDER BY created_at, rowid").fetchall()
+        rows = conn.execute(f"SELECT * FROM avatars WHERE {_VISIBLE} ORDER BY created_at, rowid", {"user": user}).fetchall()
     return [_row_to_avatar(r) for r in rows]
 
 
-def get_avatar(slug: str) -> Avatar | None:
+def get_avatar(slug: str, user: str | None = None) -> Avatar | None:
     with connect() as conn:
-        row = conn.execute("SELECT * FROM avatars WHERE slug = ?", (slug,)).fetchone()
+        row = _visible_row(conn, slug, user)
     return _row_to_avatar(row) if row else None
 
 
-def insert_avatar(conn: sqlite3.Connection, data: AvatarCreate, origin: Origin) -> Avatar:
+def _visible_row(conn: sqlite3.Connection, slug: str, user: str | None) -> sqlite3.Row | None:
+    return conn.execute(f"SELECT * FROM avatars WHERE slug = :slug AND {_VISIBLE}", {"slug": slug, "user": user}).fetchone()
+
+
+def insert_avatar(conn: sqlite3.Connection, data: AvatarCreate, origin: Origin, owner: str | None = None) -> Avatar:
     """Insert on an open connection (used by create_avatar and the seeder)."""
     values = data.model_dump()
     values["slug"] = data.slug or slugify(data.name)
     for field in _LIST_FIELDS:
         values[field] = json.dumps(values[field], ensure_ascii=False)
     values["origin"] = origin
+    values["owner"] = owner
     values["created_at"] = values["updated_at"] = _now()
     columns = ", ".join(values)
     placeholders = ", ".join(f":{k}" for k in values)
@@ -65,14 +75,20 @@ def insert_avatar(conn: sqlite3.Connection, data: AvatarCreate, origin: Origin) 
     return _row_to_avatar(row)
 
 
-def create_avatar(data: AvatarCreate, origin: Origin = "user") -> Avatar:
+def create_avatar(data: AvatarCreate, origin: Origin = "user", owner: str | None = None) -> Avatar:
+    """Save a new avatar. With an owner, only that user sees it; without one, it is shared like a starter."""
     with connect() as conn:
-        return insert_avatar(conn, data, origin)
+        if owner is not None:
+            _insert_user(conn, owner)
+        return insert_avatar(conn, data, origin, owner)
 
 
-def update_avatar(slug: str, patch: AvatarUpdate) -> Avatar | None:
+def update_avatar(slug: str, patch: AvatarUpdate, user: str | None = None) -> Avatar | None:
+    """None when the slug doesn't exist or belongs to another user (so it looks the same as missing)."""
     changes = patch.model_dump(exclude_unset=True, exclude_none=True)
     with connect() as conn:
+        if _visible_row(conn, slug, user) is None:
+            return None
         if changes:
             for field in _LIST_FIELDS:
                 if field in changes:
@@ -81,4 +97,22 @@ def update_avatar(slug: str, patch: AvatarUpdate) -> Avatar | None:
             assignments = ", ".join(f"{k} = :{k}" for k in changes)
             conn.execute(f"UPDATE avatars SET {assignments} WHERE slug = :slug", {**changes, "slug": slug})
         row = conn.execute("SELECT * FROM avatars WHERE slug = ?", (slug,)).fetchone()
-    return _row_to_avatar(row) if row else None
+    return _row_to_avatar(row)
+
+
+def list_users() -> list[User]:
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM users ORDER BY created_at, rowid").fetchall()
+    return [User(**dict(r)) for r in rows]
+
+
+def ensure_user(username: str) -> User:
+    """Sign up or sign in: there is no password, so both are the same call."""
+    with connect() as conn:
+        return _insert_user(conn, username)
+
+
+def _insert_user(conn: sqlite3.Connection, username: str) -> User:
+    conn.execute("INSERT OR IGNORE INTO users (username, created_at) VALUES (?, ?)", (username, _now()))
+    row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    return User(**dict(row))
