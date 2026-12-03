@@ -3,7 +3,7 @@ export type Origin = 'seed' | 'user' | 'agent'
 
 export interface AvatarFields {
   name: string
-  emoji: string
+  emoji?: string
   when_to_use: string
   stance: string
   voice: string
@@ -14,6 +14,7 @@ export interface AvatarFields {
 }
 
 export interface Avatar extends AvatarFields {
+  emoji: string
   slug: string
   origin: Origin
   created_at: string

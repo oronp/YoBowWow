@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256"
+  role="img" aria-labelledby="bug-fixer-title bug-fixer-desc">
+  <title id="bug-fixer-title">Bug Fixer</title>
+  <desc id="bug-fixer-desc">Nirby examines a ladybug through a coral magnifying glass.</desc>
+  <defs>
+    <radialGradient id="bug-fixer-sky" cx="31%" cy="22%" r="84%">
+      <stop stop-color="#B34C66"/>
+      <stop offset="1" stop-color="#54223E"/>
+    </radialGradient>
+    <linearGradient id="bug-fixer-gold" x2=".28" y2="1">
+      <stop stop-color="#FFF1B3"/>
+      <stop offset="1" stop-color="#FFBE32"/>
+    </linearGradient>
+    <linearGradient id="bug-fixer-accent" x2=".35" y2="1">
+      <stop stop-color="#FFC2AC"/>
+      <stop offset="1" stop-color="#D75B73"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="66" fill="url(#bug-fixer-sky)"/>
+  <rect x="5" y="5" width="246" height="246" rx="65" fill="none" stroke="#FFCEAF" stroke-opacity=".24" stroke-width="2"/>
+  <g fill="none" stroke="#FFCEAF" stroke-width="1.5" opacity=".16" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="170" cy="119" r="83"/><circle cx="170" cy="119" r="66"/><path d="M170 24v18m0 156v20M72 119h18m131 0h18"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M210 50q1.5 8.5 10 10q-8.5 1.5 -10 10q-1.5 -8.5 -10 -10q8.5 -1.5 10 -10Z" fill="#FFCEAF"/>
+    <circle cx="224" cy="78" r="3" fill="#FFCEAF" opacity=".74"/>
+    <ellipse cx="125" cy="222" rx="83" ry="11" fill="#150E23" opacity=".22"/>
+    <path d="M96 60 91 49m18 8 1-12m13 16 8-8" fill="none" stroke="#FFDF90" stroke-width="5"/>
+    <g transform="translate(3 21) scale(.79)">
+      <path d="M 124,64
+        C 145,62 173,79 191,101 C 204,117 211,132 229,140
+        C 241,146 248,149 245,164 C 242,178 229,187 213,190
+        C 217,215 211,243 196,248 C 179,254 153,246 138,225
+        C 121,241 100,251 84,249 C 62,246 56,229 73,199
+        C 59,202 43,198 36,189 C 27,178 31,168 45,159
+        C 64,146 73,134 83,105 C 92,79 106,65 124,64 Z"
+        fill="url(#bug-fixer-gold)" stroke="#150E23" stroke-width="7.5"/>
+      <path d="M 113,72
+        C 138,61 169,83 189,104 C 202,119 212,135 229,144
+        C 241,151 243,155 241,162 C 237,171 225,173 207,174
+        C 210,194 204,224 197,230 C 183,236 168,224 155,201
+        C 144,220 127,228 110,231 C 91,236 88,220 96,199
+        C 104,178 97,182 86,180 C 73,178 75,167 84,154
+        C 99,132 101,104 104,88 C 106,80 108,76 113,72 Z"
+        fill="#FFE393"/>
+      <path d="M 94,94 C 105,75 116,68 130,69 C 155,71 182,91 198,114
+        C 180,93 154,77 130,74 C 114,72 102,80 94,94 Z" fill="#FFF6C7"/>
+      <path d="M 73,195 C 81,193 82,198 77,200 L 68,203 Z
+        M 209,173 C 208,169 213,168 215,173 C 217,180 217,187 218,195
+        L 211,195 C 211,187 210,179 209,173 Z
+        M 135,223 C 141,216 147,208 152,199 C 154,196 158,197 156,201
+        C 153,211 147,221 142,228 Z" fill="#150E23"/>
+      <ellipse cx="119" cy="149.5" rx="15" ry="9.2" fill="#FFB824" transform="rotate(-16 119 149.5)"/>
+      <ellipse cx="188.5" cy="136.5" rx="13.2" ry="8.7" fill="#FFB824" transform="rotate(-16 188.5 136.5)"/>
+      <ellipse cx="140" cy="126" rx="7" ry="12.2" fill="#150E23" transform="rotate(-17 140 126)"/>
+      <ellipse cx="169" cy="118" rx="7" ry="12.3" fill="#150E23" transform="rotate(-19 169 118)"/>
+      <path d="M128 109q7-8 15-6" fill="none" stroke="#150E23" stroke-width="4"/>
+    </g>
+    <g fill="none" color="#FFCEAF">
+      <path d="m163 163-24 33a7.5 7.5 0 0 0 12 9l26-33" fill="#F66E78" stroke="#150E23" stroke-width="5.5"/>
+      <circle cx="185" cy="138" r="39" fill="url(#bug-fixer-accent)" stroke="#150E23" stroke-width="5.5"/>
+      <circle cx="185" cy="138" r="30" fill="#FFE7DD" stroke="#8F304F" stroke-width="3.5"/>
+      <path d="M202 118a24 24 0 0 1 6 10" stroke="#FFF9F2" stroke-width="3.5"/>
+      <path d="m180 126-4-5m14 5 4-5m-20 15-6-2m6 14-6 2m28-14 6-2m-6 14 6 2" stroke="#421B37" stroke-width="2.5"/>
+      <ellipse cx="185" cy="140" rx="13" ry="16" fill="#E64961" stroke="#421B37" stroke-width="3"/>
+      <path d="M173 135q12-13 24 0m-12-3v23" stroke="#421B37" stroke-width="2.5"/>
+      <circle cx="180" cy="141" r="2.2" fill="#421B37"/>
+      <circle cx="190" cy="146" r="2.2" fill="#421B37"/>
+    </g>
+  </g>
+</svg>

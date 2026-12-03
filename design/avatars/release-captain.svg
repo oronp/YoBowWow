@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256"
+  role="img" aria-labelledby="release-captain-title release-captain-desc">
+  <title id="release-captain-title">Release Captain</title>
+  <desc id="release-captain-desc">Nirby cheers on a coral rocket lifting into orbit.</desc>
+  <defs>
+    <radialGradient id="release-captain-sky" cx="31%" cy="22%" r="84%">
+      <stop stop-color="#934771"/>
+      <stop offset="1" stop-color="#411C4D"/>
+    </radialGradient>
+    <linearGradient id="release-captain-gold" x2=".28" y2="1">
+      <stop stop-color="#FFF1B3"/>
+      <stop offset="1" stop-color="#FFBE32"/>
+    </linearGradient>
+    <linearGradient id="release-captain-accent" x2=".35" y2="1">
+      <stop stop-color="#FFB6B7"/>
+      <stop offset="1" stop-color="#E86176"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="248" height="248" rx="66" fill="url(#release-captain-sky)"/>
+  <rect x="5" y="5" width="246" height="246" rx="65" fill="none" stroke="#FFBFE0" stroke-opacity=".24" stroke-width="2"/>
+  <g fill="none" stroke="#FFBFE0" stroke-width="1.5" opacity=".16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M31 173C78 106 127 71 221 59M37 202C118 190 190 129 228 82"/><circle cx="52" cy="160" r="14"/>
+  </g>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M210 50q1.5 8.5 10 10q-8.5 1.5 -10 10q-1.5 -8.5 -10 -10q8.5 -1.5 10 -10Z" fill="#FFBFE0"/>
+    <path d="M56 69q1.5 6.5 8 8q-6.5 1.5 -8 8q-1.5 -6.5 -8 -8q6.5 -1.5 8 -8Z" fill="#FFF0AE"/>
+    <circle cx="72" cy="53" r="3" fill="#FFF0AE"/>
+    <ellipse cx="125" cy="222" rx="83" ry="11" fill="#150E23" opacity=".22"/>
+    <path d="M105 62 100 53m19 8 1-10m13 16 9-7" fill="none" stroke="#FFDF90" stroke-width="5"/>
+    <g transform="translate(2 27) scale(.76) rotate(-7 140 150)">
+      <path d="M 124,64
+        C 145,62 173,79 191,101 C 204,117 211,132 229,140
+        C 241,146 248,149 245,164 C 242,178 229,187 213,190
+        C 217,215 211,243 196,248 C 179,254 153,246 138,225
+        C 121,241 100,251 84,249 C 62,246 56,229 73,199
+        C 59,202 43,198 36,189 C 27,178 31,168 45,159
+        C 64,146 73,134 83,105 C 92,79 106,65 124,64 Z"
+        fill="url(#release-captain-gold)" stroke="#150E23" stroke-width="7.5"/>
+      <path d="M 113,72
+        C 138,61 169,83 189,104 C 202,119 212,135 229,144
+        C 241,151 243,155 241,162 C 237,171 225,173 207,174
+        C 210,194 204,224 197,230 C 183,236 168,224 155,201
+        C 144,220 127,228 110,231 C 91,236 88,220 96,199
+        C 104,178 97,182 86,180 C 73,178 75,167 84,154
+        C 99,132 101,104 104,88 C 106,80 108,76 113,72 Z"
+        fill="#FFE393"/>
+      <path d="M 94,94 C 105,75 116,68 130,69 C 155,71 182,91 198,114
+        C 180,93 154,77 130,74 C 114,72 102,80 94,94 Z" fill="#FFF6C7"/>
+      <path d="M 73,195 C 81,193 82,198 77,200 L 68,203 Z
+        M 209,173 C 208,169 213,168 215,173 C 217,180 217,187 218,195
+        L 211,195 C 211,187 210,179 209,173 Z
+        M 135,223 C 141,216 147,208 152,199 C 154,196 158,197 156,201
+        C 153,211 147,221 142,228 Z" fill="#150E23"/>
+      <ellipse cx="119" cy="149.5" rx="15" ry="9.2" fill="#FFB824" transform="rotate(-16 119 149.5)"/>
+      <ellipse cx="188.5" cy="136.5" rx="13.2" ry="8.7" fill="#FFB824" transform="rotate(-16 188.5 136.5)"/>
+      <ellipse cx="140" cy="126" rx="7" ry="12.2" fill="#150E23" transform="rotate(-17 140 126)"/>
+      <ellipse cx="169" cy="118" rx="7" ry="12.3" fill="#150E23" transform="rotate(-19 169 118)"/>
+      <path d="M147 143q9 3 18-5-1 12-8 13-6 1-10-8Z" fill="#150E23"/>
+    </g>
+    <g fill="none" color="#FFBFE0">
+      <g transform="rotate(23 183 139)">
+        <path d="M173 175c-12 14 3 34 8 40 5-6 20-26 8-40Z"
+          fill="#FF9A73" stroke="#150E23" stroke-width="4.5"/>
+        <path d="M178 175c-6 9-2 19 3 25 5-6 9-16 3-25Z" fill="#FFE19A"/>
+        <path d="M167 145c-11 6-16 19-14 33l18-11m24-22c11 6 16 19 14 33l-18-11"
+          fill="url(#release-captain-accent)" stroke="#150E23" stroke-width="5"/>
+        <path d="M181 89c19 14 25 39 18 64l-8 24h-20l-8-24c-7-25-1-50 18-64Z"
+          fill="#FFF3DB" stroke="#150E23" stroke-width="5.5"/>
+        <path d="M181 89c8 6 13 14 16 22-10 4-22 4-32 0 3-8 8-16 16-22Z"
+          fill="url(#release-captain-accent)" stroke="#150E23" stroke-width="4.5"/>
+        <circle cx="181" cy="136" r="11" fill="#B6EAF7" stroke="#332343" stroke-width="3.5"/>
+        <path d="M176 133c1-2 3-3 5-3" stroke="#F4FDFF" stroke-width="2.5"/>
+        <path d="M166 161h30" stroke="#73465D" stroke-width="3.5"/>
+      </g>
+    </g>
+  </g>
+</svg>

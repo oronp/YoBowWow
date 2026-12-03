@@ -1,5 +1,6 @@
 import AvatarDetail from './components/AvatarDetail.tsx'
 import AvatarForm from './components/AvatarForm.tsx'
+import AvatarIcon from './components/AvatarIcon.tsx'
 import AvatarList from './components/AvatarList.tsx'
 import Compare from './components/Compare.tsx'
 import { useRoute } from './router.ts'
@@ -11,7 +12,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <a href="#/" className="brand">
-          <span className="brand-mark">🎭</span>
+          <AvatarIcon size={40} />
           <span>
             <strong>Avatars</strong>
             <small>Stances your coding agent can answer as</small>

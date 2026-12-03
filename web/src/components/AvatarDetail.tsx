@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { api } from '../api.ts'
+import AvatarIcon from './AvatarIcon.tsx'
 import { Chips, InfluenceMeter, OriginBadge } from './Badges.tsx'
 import { useAsync } from './useAsync.ts'
 
@@ -18,7 +19,7 @@ export default function AvatarDetail({ slug }: { slug: string }) {
     <article className="detail">
       <a href="#/" className="back">← All avatars</a>
       <div className="detail-head">
-        <span className="emoji big">{a.emoji}</span>
+        <AvatarIcon slug={a.slug} size={72} />
         <div className="grow">
           <h1>{a.name}</h1>
           <div className="meta">

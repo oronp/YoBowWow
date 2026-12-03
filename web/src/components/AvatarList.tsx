@@ -1,4 +1,5 @@
 import { api } from '../api.ts'
+import AvatarIcon from './AvatarIcon.tsx'
 import { InfluenceMeter, OriginBadge } from './Badges.tsx'
 import { useAsync } from './useAsync.ts'
 
@@ -18,7 +19,7 @@ export default function AvatarList() {
         {data!.map((a) => (
           <a key={a.slug} href={`#/a/${a.slug}`} className="card">
             <div className="card-head">
-              <span className="emoji">{a.emoji}</span>
+              <AvatarIcon slug={a.slug} />
               <div>
                 <h3>{a.name}</h3>
                 <OriginBadge origin={a.origin} />
@@ -34,7 +35,7 @@ export default function AvatarList() {
           </a>
         ))}
         <a href="#/new" className="card card-new">
-          <span className="emoji">＋</span>
+          <span className="card-plus" aria-hidden="true">＋</span>
           <span>New avatar</span>
         </a>
       </div>
