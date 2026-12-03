@@ -27,7 +27,10 @@ def _kev_up() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(not _kev_up(), reason=f"no Kev server at {URL} (run make decider)")
+# Never in CI (GitHub Actions sets CI): there is no model server there.
+pytestmark = pytest.mark.skipif(
+    bool(os.environ.get("CI")) or not _kev_up(), reason=f"no Kev server at {URL} (run make decider), or running in CI"
+)
 
 ON_TOPIC = {
     "tuned": {

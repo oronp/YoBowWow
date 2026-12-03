@@ -4,9 +4,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+import guardrails
 from avatar_store import Avatar, AvatarCreate, AvatarExistsError, AvatarUpdate, repo
 from avatar_store.db import REPO_ROOT
 from avatar_store.render import render_profile
+from guardrails import GuardrailError
 
 app = FastAPI(title="Avatars", version="1.0.0")
 
@@ -16,6 +18,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# duplicate: like a slug that already exists. unsafe: valid fields, refused content. unavailable: the reviewer is down.
+_GUARD_STATUS = {"duplicate": 409, "unsafe": 422, "unavailable": 503}
+
+
+def _guard_error(exc: GuardrailError) -> HTTPException:
+    return HTTPException(status_code=_GUARD_STATUS[exc.kind], detail=str(exc))
 
 
 def _get_or_404(slug: str) -> Avatar:
@@ -44,6 +54,10 @@ def get_avatar_prompt(slug: str) -> dict[str, str]:
 @app.post("/api/avatars", response_model=Avatar, status_code=201)
 def create_avatar(data: AvatarCreate) -> Avatar:
     try:
+        guardrails.check_new(data)
+    except GuardrailError as exc:
+        raise _guard_error(exc) from exc
+    try:
         return repo.create_avatar(data, origin="user")
     except AvatarExistsError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -51,6 +65,10 @@ def create_avatar(data: AvatarCreate) -> Avatar:
 
 @app.patch("/api/avatars/{slug}", response_model=Avatar)
 def update_avatar(slug: str, patch: AvatarUpdate) -> Avatar:
+    try:
+        guardrails.check_update(slug, patch)
+    except GuardrailError as exc:
+        raise _guard_error(exc) from exc
     avatar = repo.update_avatar(slug, patch)
     if avatar is None:
         raise HTTPException(status_code=404, detail=f"No avatar with slug '{slug}'")

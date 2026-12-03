@@ -39,3 +39,4 @@ Show the draft compactly (name with emoji, when-to-use, two lines of stance and 
 - **No**: answer plainly with no avatar, and don't offer again for this topic in this conversation.
 - A yes to the idea, before any draft was shown, is not a yes to a draft: show the draft first.
 - Never call `create_avatar` without the user's explicit agreement.
+- If `create_avatar` refuses the avatar (unsafe, too close to an existing one, or the guardrails can't run), tell the user why in one line. For a near-copy, offer the existing avatar instead. Never reword a refused draft to get past the check.

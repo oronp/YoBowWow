@@ -7,14 +7,16 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 - `make run`: API and built UI on http://localhost:8000
 - `make dev`: API with reload on :8000; also run `cd web && npm run dev` for the UI on :5173 (proxies `/api`)
 - `make test`: pytest, plus the UI type-check, build and lint. Run it before committing.
-- CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same checks on every pull request and push to `main`.
+- CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same checks on every pull request and push to `main`. Tests that call a model (`test_selector_kev.py`, `test_guardrails_claude.py`) skip themselves when `CI` is set; keep it that way for new ones.
 - `make reset-db`: back to the 5 starter avatars (`data/avatars.db` is local and gitignored)
 - `make decider-setup` (once), then `make decider`: the optional Kev-0.8B server on :8008 that `resolve_avatar` asks. It lives in `.kev/` (gitignored). `tests/test_selector_kev.py` runs only while it is up.
+- `AVATARS_GUARD_LIVE=1 uv run pytest tests/test_guardrails_claude.py -s`: the guardrail review against real Claude (needs Claude Code logged in).
 
 ## Layout
 - `avatar_store/`: the only code that touches SQLite. Models (pydantic), CRUD (`repo.py`), seed data, `render.py` (avatar → prompt text).
 - `app/` (FastAPI), `mcp_server/` (MCP, stdio) and `hooks/avatar_context.py` all import `avatar_store`. They never call each other over HTTP.
 - `selector/`: `resolve_avatar`'s logic (a LangGraph graph). Its only HTTP call is to the Kev server; any failure there must return `fallback`, never an error.
+- `guardrails/`: checks run before every avatar save (API `POST`/`PATCH`, MCP `create_avatar`). The opposite of the selector: if the Claude review can't run, the save is refused. `AVATARS_GUARDRAILS=off` skips the review (a home-assignment switch only).
 - `web/`: React + Vite + TypeScript, plain CSS, hash routing, no state library.
 - `bin/`: self-locating launchers (`avatars-mcp`, `avatar-hook`) that the agent configs call.
 - `demo/`: the workspace opened in Cursor / Claude Code to *use* avatars. Its `CLAUDE.md` and `.cursor/rules` hold the avatar behaviour rules for that workspace, not instructions for developing this repo.
@@ -24,5 +26,5 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 - An avatar's slug is its identity: it is set once and never changes. `origin` (`seed` / `user` / `agent`) is set by the server, never by clients.
 - Adding an avatar field takes changes in five places: `models.py`, the schema in `db.py`, `render.py`, `web/src/api.ts` and `AvatarForm.tsx`, plus the seed JSON.
 - The prompt hook must never block a prompt: on any error it exits 0 with no output (Claude Code) or `{"continue": true}` (Cursor, whose hook stdout must be JSON).
-- Python ≥ 3.11 with uv; tests use a temporary DB via the `AVATARS_DB` env var, and `AVATARS_DECIDER_URL` is emptied so unit tests never reach a real Kev (see `tests/conftest.py`).
+- Python ≥ 3.11 with uv; tests use a temporary DB via the `AVATARS_DB` env var, `AVATARS_DECIDER_URL` is emptied so unit tests never reach a real Kev, and `AVATARS_GUARDRAILS=off` so they never call Claude (see `tests/conftest.py`).
 - Selector settings come from the environment, then `.env` (see `.env.example`). Changing a threshold default means re-running `tests/test_selector_kev.py` against a live Kev.
