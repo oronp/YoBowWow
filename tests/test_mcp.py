@@ -23,7 +23,7 @@ def test_lists_exactly_three_tools():
         async with Client(mcp) as client:
             return [t.name for t in (await client.list_tools()).tools]
 
-    assert sorted(asyncio.run(run())) == ["create_avatar", "get_avatar", "list_avatars"]
+    assert sorted(asyncio.run(run())) == ["create_avatar", "get_avatar", "list_avatars", "resolve_avatar"]
 
 
 def test_list_avatars():
@@ -37,6 +37,26 @@ def test_get_avatar_and_unknown():
     missing = call("get_avatar", {"slug": "nope"})
     assert missing.is_error
     assert "Known slugs" in text(missing)
+
+
+def test_resolve_avatar_falls_back_without_a_router():
+    result = call("resolve_avatar", {"message": "Is shop/auth.py safe?"})
+    assert not result.is_error, text(result)
+    assert result.structured_content["status"] == "fallback"
+    assert "security-reviewer · " in result.structured_content["index"]
+
+
+def test_resolve_avatar_pinned_returns_the_profile():
+    result = call("resolve_avatar", {"message": "hi", "current_slug": "boris", "pinned": True})
+    data = result.structured_content
+    assert data["status"] == "use" and data["slug"] == "boris" and data["switched"] is False
+    assert "## Stance" in data["profile"]
+
+
+def test_resolve_avatar_unknown_slug_is_a_tool_error():
+    result = call("resolve_avatar", {"message": "hi", "current_slug": "nope"})
+    assert result.is_error
+    assert "Known slugs" in text(result)
 
 
 def test_create_avatar_marks_origin_agent():

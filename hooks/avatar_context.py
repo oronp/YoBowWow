@@ -13,10 +13,9 @@ import os
 import sys
 
 REMINDER = (
-    "Apply the avatar rules: keep the current avatar unless this message clearly belongs to another "
-    "(an avatar the user named stays pinned); announce the avatar only on first use or on a switch; "
-    "call get_avatar(slug) before answering as an avatar for the first time; "
-    "if none fits, offer once to create one."
+    "Apply the avatar rules: before answering, call resolve_avatar(message, current_slug, pinned) and follow "
+    "its status (use / none_fits / fallback); an avatar the user named stays pinned; announce the avatar only "
+    "on first use or on a switch; if none fits, use the create-avatar skill (offer once, with a draft)."
 )
 
 
