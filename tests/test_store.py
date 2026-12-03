@@ -3,7 +3,16 @@ import sqlite3
 import pytest
 from pydantic import ValidationError
 
-from avatar_store import AvatarCreate, AvatarExistsError, AvatarUpdate, NotArchivedError, SharedAvatarError, repo
+from avatar_store import (
+    AvatarCreate,
+    AvatarExistsError,
+    AvatarUpdate,
+    MemoryFullError,
+    NotArchivedError,
+    SharedAvatarError,
+    repo,
+)
+from avatar_store.models import MAX_MEMORIES
 from avatar_store.db import SCHEMA, connect
 from avatar_store.identity import agent_user
 from avatar_store.render import render_index, render_profile
@@ -198,3 +207,70 @@ def test_render():
     profile = render_profile(repo.get_avatar("security-reviewer"))
     for part in ("## Stance", "## Voice", "## Cares about", "## Deliberately ignores", "## Influence: full", "## Guardrail"):
         assert part in profile
+
+
+# --- memories: notes a user's feedback leaves on an avatar ---
+
+
+def test_memories_are_per_user_even_on_a_starter():
+    memory = repo.add_memory("boris", "alice", "  Skip the closing summary. ")
+    assert memory.note == "Skip the closing summary." and memory.slug == "boris"
+    assert repo.list_memories("boris", "alice") == [memory]
+    assert repo.list_memories("boris", "bob") == []
+    assert repo.list_memories("boris", None) == []
+
+
+def test_render_adds_the_notes_with_their_ids():
+    boris = repo.get_avatar("boris")
+    memory = repo.add_memory("boris", "alice", "Skip the closing summary.")
+    profile = render_profile(boris, repo.list_memories("boris", "alice"))
+    assert f"- [#{memory.id}] Skip the closing summary." in profile
+    assert profile.index("Learned from this user's feedback") < profile.index("## Guardrail")
+    assert "Learned from" not in render_profile(boris)
+
+
+def test_memory_on_another_users_avatar_looks_missing():
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    assert repo.add_memory("performance-hawk", "bob", "Be brief.") is None
+    assert repo.add_memory("nope", "alice", "Be brief.") is None
+
+
+@pytest.mark.parametrize("note", ["", "   ", "x" * 201])
+def test_memory_note_is_validated(note):
+    with pytest.raises(ValidationError):
+        repo.add_memory("boris", "alice", note)
+
+
+def test_memories_are_capped_per_user_and_avatar():
+    for i in range(MAX_MEMORIES):
+        repo.add_memory("boris", "alice", f"Note {i}")
+    with pytest.raises(MemoryFullError):
+        repo.add_memory("boris", "alice", "One more")
+    assert repo.add_memory("boris", "bob", "Bob's own") is not None
+    assert repo.add_memory("explainer", "alice", "Another avatar") is not None
+
+
+def test_forget_memory_only_the_users_own():
+    memory = repo.add_memory("boris", "alice", "Skip the closing summary.")
+    assert repo.forget_memory(memory.id, "bob") is None
+    assert repo.forget_memory(memory.id, "alice", slug="explainer") is None
+    assert repo.forget_memory(memory.id, "alice", slug="boris") == memory
+    assert repo.list_memories("boris", "alice") == []
+    assert repo.forget_memory(memory.id, "alice") is None
+
+
+def test_deleting_an_avatar_deletes_its_notes():
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    repo.add_memory("performance-hawk", "alice", "Show the p99 first.")
+    repo.set_archived("performance-hawk", "alice", archived=True)
+    assert repo.delete_avatar("performance-hawk", "alice")
+    repo.create_avatar(AvatarCreate(**NEW), owner="alice")
+    assert repo.list_memories("performance-hawk", "alice") == []
+
+
+def test_db_from_before_memories_gets_the_table(isolated_db):
+    repo.list_avatars()
+    with sqlite3.connect(isolated_db) as conn:
+        conn.execute("DROP TABLE memories")
+        conn.execute("PRAGMA user_version = 2")
+    assert repo.add_memory("boris", "alice", "Be brief.") is not None

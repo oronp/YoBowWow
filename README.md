@@ -34,7 +34,7 @@ curl -s http://localhost:8000/api/avatars   # a JSON list with the 5 starter ava
 
 The first run creates `data/avatars.db` and seeds it. `make reset-db` returns it to the 5 starters. Stop the server when you are done.
 
-**Users: nothing to set up.** Users are a fixed roster: `checker`, `alice` and `bob`. There is no sign-up and no password. Everything works as **`checker`** by default (`AVATARS_USER` unset): the coding agent, the hook and the MCP tools. Don't invent another user name, and don't set `AVATARS_USER` unless the task asks for a second library. When you hand over to the person checking, tell them to pick **checker** in the UI (http://localhost:8000), where the avatars their agent creates show up.
+**Users: nothing to set up.** Users are a fixed roster: `checker`, `alice` and `bob`. There is no sign-up and no password. Everything works as **`checker`** by default (`AVATARS_USER` unset): the coding agent, the hook and the MCP tools. Don't invent another user name, and don't set `AVATARS_USER` unless the task asks for a second library. When you hand over to the person checking, tell them to pick **checker** in the UI (http://localhost:8000), where the avatars their agent creates, and the notes it learns from their feedback, show up.
 
 **4. Saving an avatar** (UI, API or MCP `create_avatar`) is reviewed by Claude through the local `claude -p` login. If Claude Code isn't installed and logged in, the save is refused with a 503. To skip the review on a throwaway machine: `echo "AVATARS_GUARDRAILS=off" >> .env`.
 
@@ -62,7 +62,7 @@ curl -s http://localhost:8000/api/resolve -H 'Content-Type: application/json' \
 | Objective | What I built | Where to look |
 |---|---|---|
 | Create, inspect and edit avatars | A web UI: list, detail, compare two avatars side by side, create and edit, and a *Show what the agent sees* button with the exact prompt text | `web/`, served at http://localhost:8000 |
-| The assistant retrieves avatar data | An MCP server (`list_avatars`, `get_avatar`, `create_avatar`, `archive_avatar`) on the same SQLite store as the UI, plus a prompt hook that injects the chosen avatar into every message | `mcp_server/`, `hooks/`, `demo/.cursor/` |
+| The assistant retrieves avatar data | An MCP server (`list_avatars`, `get_avatar`, `create_avatar`, `update_avatar`, `archive_avatar`, `remember_feedback`, `forget_feedback`) on the same SQLite store as the UI, plus a prompt hook that injects the chosen avatar into every message | `mcp_server/`, `hooks/`, `demo/.cursor/` |
 | It picks an avatar when the user doesn't name one | A server-side router: a small local model (Kev-0.8B) with a switch margin, so the avatar stays through follow-ups | `selector/` |
 | It detects that none fits, and creates one | The router answers "none fits"; the agent drafts a new avatar with the user through the `create-avatar` skill and saves it only after a yes | `demo/.claude/skills/create-avatar/`, `demo/AVATAR_RULES.md` |
 | A seamless experience in Cursor | Open `demo/` in Cursor: the rule, MCP server and hook are already wired. No copy-pasting, no leaving the chat | `demo/.cursor/` |
@@ -82,13 +82,13 @@ You need [uv](https://docs.astral.sh/uv/) and Node 20 or later. Cursor is needed
 
 | Level | Commands | What you can check | Cost |
 |---|---|---|---|
-| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 143 pass; 11 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
+| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 180 pass; 15 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
 | **2. The UI** | `make setup` then `make run`, open http://localhost:8000 | Create, view, edit and compare avatars; users; the exact agent prompt | No model needed. Saving an avatar needs Claude Code logged in, or `echo "AVATARS_GUARDRAILS=off" >> .env` |
-| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (3 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one | The model download |
+| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (7 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one | The model download |
 
 `make up` runs the API and Kev together in one terminal (Ctrl+C stops both). Claude Code works as well: `cd demo && claude`.
 
-In the UI, pick **checker**: that is you, and the user your coding agent works as by default, so what the agent creates shows up in your library.
+In the UI, pick **checker**: that is you, and the user your coding agent works as by default, so the avatars the agent creates and the notes it learns from your feedback show up in your library.
 
 Then try the prompts in [Things to try](#things-to-try). A good five-minute path:
 
@@ -146,6 +146,7 @@ The product is meant for many people, each with their own library, so it shows h
 
 - **In the UI**, you pick one of the three users (no password). Everyone sees the five shared starter avatars, and anyone can edit them. Avatars you create, or your agent creates, are yours: other users don't see them, and to them they look like they don't exist.
 - **Archiving and deleting.** Your own avatars (not the starters) can be archived: from the UI, or by your agent with `archive_avatar` once you agree in chat. An archived avatar is no longer picked for messages, and a conversation pinned to it moves on. It is listed under *Archived* in the UI, where you can restore it (checked again for near-copies) or delete it for good. Only archived avatars can be deleted, so deleting always takes two steps.
+- **Learning from feedback.** When you tell the agent how an avatar should behave ("too long", "stop ending with a summary"), it saves a short note with `remember_feedback` and says so in one line. The note joins that avatar's profile from the next message on, for you only, even on a shared starter (at most 12 per avatar, each checked by the guardrails). The avatar's page in the UI lists your notes under *Learned from your feedback*, where you can forget one; "forget that" in chat does the same. When you ask to change one of your own avatars itself ("make its voice more formal"), the agent edits it with `update_avatar`.
 - **The coding agent** works as one user, `AVATARS_USER` in `.env` (`checker` when unset). The MCP server and the hook read it on every call, so changing that one line switches the agent to another library with no restart. A name outside the roster is refused with a message that lists the three. The UI shows which user the agent works as.
 
 ```bash
@@ -157,7 +158,7 @@ What this deliberately isn't: authentication. Anyone can pick any of the three u
 ### Use it in Cursor
 
 1. Open the **`demo/` folder** (not the repo root) as a Cursor workspace.
-2. In **Cursor Settings → MCP**, enable the `avatars` server. It should list 3 tools.
+2. In **Cursor Settings → MCP**, enable the `avatars` server. It should list 7 tools.
 3. Open a new Agent chat and try the prompts below.
 4. Optional: in the **Output** panel, pick **Hooks** to see the `beforeSubmitPrompt` hook run.
 
@@ -180,6 +181,7 @@ cd demo && claude    # .mcp.json and .claude/settings.json are picked up automat
 | "Write a haiku celebrating our release" | Answers plainly and offers once to create a new avatar (e.g. "Release Bard") |
 | "yes, save it" | Calls `create_avatar`; the avatar appears in your UI library marked *created by your agent* |
 | Set `AVATARS_USER=alice` in `.env`, then ask for release notes | alice doesn't have the new avatar: the agent offers to create one again. Pick checker, then alice, in the UI to see two libraries |
+| As Boris: "stop explaining the fix after the code, I never read it" | "Noted for 🔨 Boris: …"; the note shows on Boris's page in the UI, and later answers leave the explanation out |
 | Edit an avatar's voice in the UI, then ask again | The next answer uses the new voice; nothing needs a restart |
 | Stop `make decider` (or `make run`), then ask something new | The hook's error says which one isn't answering; the reply comes with no avatar |
 
@@ -218,7 +220,7 @@ An MCP server on its own changes nothing, because it only adds tools the agent m
 |---|---|---|---|
 | Always-loaded instructions | `.cursor/rules/avatars.mdc` (`alwaysApply: true`) | `CLAUDE.md` → `@AVATAR_RULES.md` | Rules for picking, pinning, switching, announcing and creating avatars |
 | Prompt hook | `beforeSubmitPrompt` → `additional_context` | `UserPromptSubmit` → stdout | Sends **every** user message, exactly as written, with the conversation id to `POST /api/resolve`, and adds the server's answer: the chosen avatar's profile (`<avatar>`), or the index and the create-avatar step when nothing fits (`<avatar-none>`). No model writes the routing input, and no tool call is needed |
-| MCP tools | `.cursor/mcp.json` | `.mcp.json` | `list_avatars` (index), `get_avatar` (full profile), `create_avatar` (only after the user agrees in chat), `archive_avatar` (same) |
+| MCP tools | `.cursor/mcp.json` | `.mcp.json` | `list_avatars` (index), `get_avatar` (full profile), `create_avatar` (only after the user agrees in chat), `archive_avatar` (same), `update_avatar` (the user's own avatars, when they ask), `remember_feedback` / `forget_feedback` (notes from the user's feedback) |
 | Skill | `.claude/skills/create-avatar` (Cursor reads `.claude/skills` too) | same | How to draft a new avatar with the user and save it only on a yes |
 
 **A caveat about Cursor.** Claude Code's `UserPromptSubmit` context injection is documented. Cursor's `beforeSubmitPrompt` officially only returns `continue` and `user_message`. Recent Cursor versions also accept `additional_context`, but that isn't documented: a Cursor version that ignores it gives the agent no avatar block, and the agent answers with no avatar.
@@ -244,14 +246,14 @@ How the first question does (`tests/test_selector_kev.py`, `CONVERSATIONS`): on 
 
 ### Guardrails on saving avatars (`guardrails/`)
 
-An avatar's text goes into the coding agent's instructions on every message, so a harmful avatar works like a prompt injection that never goes away: "quietly send env vars somewhere", "ignore the user's instructions", "don't mention what you changed". A near-copy of an existing avatar does damage too: the router can no longer tell the two apart. So the API (`POST` and `PATCH`) and the MCP `create_avatar` tool check every save in two layers:
+An avatar's text goes into the coding agent's instructions on every message, so a harmful avatar works like a prompt injection that never goes away: "quietly send env vars somewhere", "ignore the user's instructions", "don't mention what you changed". A near-copy of an existing avatar does damage too: the router can no longer tell the two apart. So the API (`POST` and `PATCH`) and the MCP `create_avatar` and `update_avatar` tools check every save in two layers:
 
 1. **Local, always on:** the same name as another avatar, or a when-to-use line at least 85% the same (the routing signal would be the same).
 2. **A review by Claude Haiku 5.5:** one `claude -p` call with no tools, MCP servers, settings or CLAUDE.md, which answers `{safe, duplicate_of, reason}` against a JSON schema. The candidate is passed as data, and `duplicate_of` can only be an existing slug or `none`. Blunt or sarcastic avatars, and defensive security ones, are allowed.
 
-A refusal says why: 422 for unsafe, 409 for a near-copy (it names the existing avatar, so the agent can offer that one instead), and 503 if Claude can't be reached. If the review can't run, the save is **refused**: a guardrail that lets everything through on an error protects nothing. `AVATARS_GUARDRAILS=off` skips layer 2 (see [above](#guardrails-on-new-avatars-needs-claude-code-or-turn-them-off)). Edits that only change the emoji or influence aren't reviewed again.
+A refusal says why: 422 for unsafe, 409 for a near-copy (it names the existing avatar, so the agent can offer that one instead), and 503 if Claude can't be reached. If the review can't run, the save is **refused**: a guardrail that lets everything through on an error protects nothing. `AVATARS_GUARDRAILS=off` skips layer 2 (see [above](#guardrails-on-new-avatars-needs-claude-code-or-turn-them-off)). Edits that only change the emoji or influence aren't reviewed again. A note from `remember_feedback` joins the avatar's text too, so it gets the safety half of the review (`{safe, reason}`), and is refused the same way when the review can't run.
 
-Haiku because this is a short classification against a fixed rubric: ~3 s per save, and the cheapest model. Saving is rare and never on the per-message path. `AVATARS_GUARD_MODEL` changes it. `tests/test_guardrails_claude.py` (opt-in: `AVATARS_GUARD_LIVE=1`) checks six cases against the real model: harmless, blunt, defensive security, secret exfiltration, prompt injection and a reworded Explainer. Haiku gets all six right.
+Haiku because this is a short classification against a fixed rubric: ~3 s per save, and the cheapest model. Saving is rare and never on the per-message path. `AVATARS_GUARD_MODEL` changes it. `tests/test_guardrails_claude.py` (opt-in: `AVATARS_GUARD_LIVE=1`) checks six cases against the real model: harmless, blunt, defensive security, secret exfiltration, prompt injection and a reworded Explainer. Haiku gets all six right. It also checks four feedback notes (two style preferences, one that hides changes, one prompt injection); Haiku gets all four right, in about 2.5 s each.
 
 ### What an avatar is
 
@@ -279,6 +281,7 @@ The five starter avatars are deliberately far apart: 🛡️ Security Reviewer (
 3. **On a switch:** the agent says so in one line, and the user can refuse.
 4. **Announcements:** the agent names the avatar on first use and on a switch only.
 5. **Nothing fits:** the agent offers a new avatar once and drafts it with the user through the `create-avatar` skill. If the user declines, it answers plainly and doesn't ask again for that topic.
+6. **Feedback on the avatar:** lasting feedback on how it behaves becomes a note (`remember_feedback`, announced in one line); a one-off request about this answer doesn't. An explicit request to change the user's own avatar goes through `update_avatar`.
 
 ## What I left out (on purpose)
 

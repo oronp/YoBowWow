@@ -25,6 +25,14 @@ export interface Avatar extends AvatarFields {
   updated_at: string
 }
 
+/** A note the user's feedback left on an avatar (saved by the agent); only that user sees it. */
+export interface Memory {
+  id: number
+  slug: string
+  note: string
+  created_at: string
+}
+
 export interface User {
   username: string
   created_at: string
@@ -75,6 +83,9 @@ export const api = {
   archive: (slug: string) => request<Avatar>(`/api/avatars/${slug}/archive`, { method: 'POST' }),
   restore: (slug: string) => request<Avatar>(`/api/avatars/${slug}/restore`, { method: 'POST' }),
   remove: (slug: string) => request<void>(`/api/avatars/${slug}`, { method: 'DELETE' }),
+  memories: (slug: string) => request<Memory[]>(`/api/avatars/${slug}/memories`),
+  forgetMemory: (slug: string, id: number) =>
+    request<void>(`/api/avatars/${slug}/memories/${id}`, { method: 'DELETE' }),
   users: () => request<User[]>('/api/users'),
   agentUser: () => request<AgentUser>('/api/agent'),
 }

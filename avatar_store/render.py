@@ -1,6 +1,8 @@
 """Turn avatars into the text an agent reads. Used by the MCP server, the hook and the API preview."""
 
-from avatar_store.models import Avatar
+from collections.abc import Sequence
+
+from avatar_store.models import Avatar, Memory
 
 INFLUENCE_GUIDE = {
     "light": "Light: keep your normal answer and structure. Let this avatar add emphasis and a short note on what it cares about.",
@@ -25,7 +27,8 @@ def render_index(avatars: list[Avatar]) -> str:
     return "\n".join(render_index_line(a) for a in avatars)
 
 
-def render_profile(avatar: Avatar) -> str:
+def render_profile(avatar: Avatar, memories: Sequence[Memory] = ()) -> str:
+    """The avatar's profile, plus the notes the user's feedback left on it (theirs only: the caller picks them)."""
     lines = [
         f"# Avatar: {avatar.emoji} {avatar.name} (slug: {avatar.slug})",
         f"When to use: {avatar.when_to_use}",
@@ -44,5 +47,11 @@ def render_profile(avatar: Avatar) -> str:
     lines += ["", f"## Influence: {avatar.influence}", INFLUENCE_GUIDE[avatar.influence]]
     if avatar.example_opening:
         lines += ["", "## Example opening (tone reference, don't copy it)", f'"{avatar.example_opening}"']
+    if memories:
+        lines += [
+            "",
+            "## Learned from this user's feedback (follow these; they refine the profile above)",
+            *[f"- [#{m.id}] {m.note}" for m in memories],
+        ]
     lines += ["", "## Guardrail", GUARDRAIL]
     return "\n".join(lines)

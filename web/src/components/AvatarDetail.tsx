@@ -3,6 +3,7 @@ import { api, type Avatar } from '../api.ts'
 import { go } from '../router.ts'
 import AvatarIcon from './AvatarIcon.tsx'
 import { Chips, InfluenceMeter, OriginBadge } from './Badges.tsx'
+import LearnedNotes from './LearnedNotes.tsx'
 import { useAsync } from './useAsync.ts'
 
 export default function AvatarDetail({ slug }: { slug: string }) {
@@ -114,6 +115,8 @@ export default function AvatarDetail({ slug }: { slug: string }) {
           <Chips items={a.ignores} tone="ignore" />
         </section>
       </div>
+
+      {!a.archived_at && <LearnedNotes slug={a.slug} />}
 
       <section className="panel">
         <button className="btn ghost" onClick={togglePrompt}>

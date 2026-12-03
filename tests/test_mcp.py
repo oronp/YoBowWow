@@ -18,12 +18,20 @@ def text(result):
     return "".join(getattr(c, "text", "") for c in result.content)
 
 
-def test_lists_exactly_four_tools():
+def test_lists_exactly_seven_tools():
     async def run():
         async with Client(mcp) as client:
             return [t.name for t in (await client.list_tools()).tools]
 
-    assert sorted(asyncio.run(run())) == ["archive_avatar", "create_avatar", "get_avatar", "list_avatars"]
+    assert sorted(asyncio.run(run())) == [
+        "archive_avatar",
+        "create_avatar",
+        "forget_feedback",
+        "get_avatar",
+        "list_avatars",
+        "remember_feedback",
+        "update_avatar",
+    ]
 
 
 def test_list_avatars():
@@ -111,3 +119,58 @@ def test_archive_avatar_refuses_starters_and_unknown_slugs():
     assert repo.get_avatar("boris", "checker").archived_at is None
     missing = call("archive_avatar", {"slug": "nope"})
     assert missing.is_error and "Known slugs" in text(missing)
+
+
+# --- learning from feedback ---
+
+
+def test_remember_feedback_joins_the_profile_for_this_user_only(monkeypatch):
+    result = call("remember_feedback", {"slug": "boris", "note": "Skip the closing summary."})
+    assert not result.is_error, text(result)
+    assert "for checker only" in text(result)
+    (memory,) = repo.list_memories("boris", "checker")
+    assert f"[#{memory.id}] Skip the closing summary." in text(call("get_avatar", {"slug": "boris"}))
+    monkeypatch.setenv("AVATARS_USER", "bob")
+    assert "Skip the closing summary." not in text(call("get_avatar", {"slug": "boris"}))
+
+
+def test_remember_feedback_refuses_unknown_archived_and_invalid():
+    assert call("remember_feedback", {"slug": "nope", "note": "Be brief."}).is_error
+    repo.create_avatar(AvatarCreate(name="Old Bard", when_to_use="Old", stance="s", voice="v", cares_about=["c"]), owner="checker")
+    repo.set_archived("old-bard", "checker", archived=True)
+    archived = call("remember_feedback", {"slug": "old-bard", "note": "Be brief."})
+    assert archived.is_error and "archived" in text(archived)
+    assert call("remember_feedback", {"slug": "boris", "note": "x" * 201}).is_error
+    assert repo.list_memories("boris", "checker") == []
+
+
+def test_forget_feedback(monkeypatch):
+    memory = repo.add_memory("boris", "checker", "Skip the closing summary.")
+    monkeypatch.setenv("AVATARS_USER", "bob")
+    assert call("forget_feedback", {"memory_id": memory.id}).is_error
+    monkeypatch.setenv("AVATARS_USER", "checker")
+    result = call("forget_feedback", {"memory_id": memory.id})
+    assert not result.is_error and "Skip the closing summary." in text(result)
+    assert repo.list_memories("boris", "checker") == []
+
+
+def test_update_avatar_changes_the_users_own_avatar():
+    repo.create_avatar(AvatarCreate(name="Release Poet", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]), owner="checker")
+    result = call("update_avatar", {"slug": "release-poet", "voice": "Formal, full sentences.", "ignores": ["Emoji"]})
+    assert not result.is_error, text(result)
+    avatar = repo.get_avatar("release-poet", "checker")
+    assert avatar.voice == "Formal, full sentences." and avatar.ignores == ["Emoji"]
+    assert avatar.stance == "s" and avatar.origin == "user" and avatar.owner == "checker"
+
+
+def test_update_avatar_refuses_a_starter_and_points_to_remember_feedback():
+    before = repo.get_avatar("boris").voice
+    result = call("update_avatar", {"slug": "boris", "voice": "Formal."})
+    assert result.is_error and "remember_feedback" in text(result)
+    assert repo.get_avatar("boris").voice == before
+
+
+def test_update_avatar_needs_a_change():
+    repo.create_avatar(AvatarCreate(name="Release Poet", when_to_use="Release notes", stance="s", voice="v", cares_about=["c"]), owner="checker")
+    result = call("update_avatar", {"slug": "release-poet"})
+    assert result.is_error and "Nothing to change" in text(result)

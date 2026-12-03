@@ -6,6 +6,9 @@ user=None sees only the starters. This file is the only place that rule lives.
 Archiving: a user can archive their own avatars (never a starter). An archived avatar is left out of
 list_avatars, so routing and the guardrails no longer see it, but get_avatar still finds it. Only an
 archived avatar can be deleted.
+
+Memories: short notes a user's feedback leaves on an avatar they see (a starter or their own). Only that
+user's notes are ever read back, so feedback on a starter changes it for nobody else.
 """
 
 import json
@@ -16,7 +19,9 @@ from datetime import datetime, timezone
 
 from avatar_store.cache import DEFAULT_TTL, AvatarCache
 from avatar_store.db import connect, db_path
-from avatar_store.models import USERNAMES, Avatar, AvatarCreate, AvatarUpdate, Origin, User
+from pydantic import TypeAdapter
+
+from avatar_store.models import MAX_MEMORIES, USERNAMES, Avatar, AvatarCreate, AvatarUpdate, Memory, Note, Origin, User
 from avatar_store.settings import setting
 
 _LIST_FIELDS = ("cares_about", "ignores")
@@ -41,6 +46,18 @@ class NotArchivedError(ValueError):
     def __init__(self, slug: str):
         super().__init__(f"'{slug}' is not archived. Archive it before deleting it.")
         self.slug = slug
+
+
+class MemoryFullError(ValueError):
+    def __init__(self, slug: str):
+        super().__init__(
+            f"'{slug}' already has {MAX_MEMORIES} notes from this user, the most it keeps. "
+            "Forget one, or fold them into the avatar itself."
+        )
+        self.slug = slug
+
+
+_NOTE = TypeAdapter(Note)
 
 
 def slugify(name: str) -> str:
@@ -179,6 +196,7 @@ def delete_avatar(slug: str, user: str | None) -> bool:
         if row["archived_at"] is None:
             raise NotArchivedError(slug)
         conn.execute("DELETE FROM avatars WHERE slug = ?", (slug,))
+        conn.execute("DELETE FROM memories WHERE username = ? AND slug = ?", (row["owner"], slug))
         # A conversation still pointing at it must not pick it up again if the slug is ever reused.
         conn.execute(
             "UPDATE sessions SET current_slug = NULL, pinned = 0 WHERE username = ? AND current_slug = ?",
@@ -186,6 +204,50 @@ def delete_avatar(slug: str, user: str | None) -> bool:
         )
     _cache.invalidate(str(db_path()))
     return True
+
+
+def list_memories(slug: str, user: str | None) -> list[Memory]:
+    """This user's notes on this avatar, oldest first. None (no user) has no notes."""
+    if user is None:
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id, slug, note, created_at FROM memories WHERE username = ? AND slug = ? ORDER BY id",
+            (user, slug),
+        ).fetchall()
+    return [Memory(**dict(r)) for r in rows]
+
+
+def add_memory(slug: str, user: str, note: str) -> Memory | None:
+    """Save a note on an avatar this user sees. None when the slug is missing or another user's.
+
+    Raises pydantic's ValidationError for an empty or too long note, MemoryFullError at MAX_MEMORIES.
+    """
+    note = _NOTE.validate_python(note)
+    with connect() as conn:
+        if _visible_row(conn, slug, user) is None:
+            return None
+        (count,) = conn.execute("SELECT COUNT(*) FROM memories WHERE username = ? AND slug = ?", (user, slug)).fetchone()
+        if count >= MAX_MEMORIES:
+            raise MemoryFullError(slug)
+        cursor = conn.execute(
+            "INSERT INTO memories (username, slug, note, created_at) VALUES (?, ?, ?, ?)", (user, slug, note, _now())
+        )
+        row = conn.execute("SELECT id, slug, note, created_at FROM memories WHERE id = ?", (cursor.lastrowid,)).fetchone()
+    return Memory(**dict(row))
+
+
+def forget_memory(memory_id: int, user: str, slug: str | None = None) -> Memory | None:
+    """Delete one of this user's notes (on that avatar, when slug is given). Returns it; None when not theirs."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id, slug, note, created_at FROM memories WHERE id = ? AND username = ? AND (? IS NULL OR slug = ?)",
+            (memory_id, user, slug, slug),
+        ).fetchone()
+        if row is None:
+            return None
+        conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
+    return Memory(**dict(row))
 
 
 def list_users() -> list[User]:
