@@ -5,6 +5,7 @@ Avatars: a library of assistant "stances" (UI + API), served to coding agents th
 ## Commands
 - `make setup`: `uv sync`, then `npm install` and build the UI in `web/`
 - `make run`: API and built UI on http://localhost:8000. The agent's prompt hook calls its `POST /api/resolve` on every message, so keep it running while using the agent.
+- `make up`: `make run` and `make decider` together in one terminal (Ctrl+C stops both).
 - `make dev`: API with reload on :8000; also run `cd web && npm run dev` for the UI on :5173 (proxies `/api`)
 - `make test`: pytest, plus the UI type-check, build and lint. Run it before committing.
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs the same checks on every pull request and push to `main`. Tests that call a model (`test_selector_kev.py`, `test_guardrails_claude.py`) skip themselves when `CI` is set; keep it that way for new ones.

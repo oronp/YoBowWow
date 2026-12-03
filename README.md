@@ -7,6 +7,53 @@ There are two surfaces and no separate chat app:
 1. **The avatar library UI**, where you create, view, edit and compare avatars.
 2. **The coding agent's own chat**, where the server picks an avatar for every message, keeps it, switches when the topic clearly changes, and the agent offers to create a new one when nothing fits.
 
+## For the reviewer: what was built, why, and how to check it
+
+### What the assignment asked, and where it lives
+
+| Objective | What I built | Where to look |
+|---|---|---|
+| Create, inspect and edit avatars | A web UI: list, detail, compare two avatars side by side, create and edit, and a *Show what the agent sees* button with the exact prompt text | `web/`, served at http://localhost:8000 |
+| The assistant retrieves avatar data | An MCP server (`list_avatars`, `get_avatar`, `create_avatar`) on the same SQLite store as the UI, plus a prompt hook that injects the chosen avatar into every message | `mcp_server/`, `hooks/`, `demo/.cursor/` |
+| It picks an avatar when the user doesn't name one | A server-side router: a small local model (Kev-0.8B) with a switch margin, so the avatar stays through follow-ups | `selector/` |
+| It detects that none fits, and creates one | The router answers "none fits"; the agent drafts a new avatar with the user through the `create-avatar` skill and saves it only after a yes | `demo/.claude/skills/create-avatar/`, `demo/AVATAR_RULES.md` |
+| A seamless experience in Cursor | Open `demo/` in Cursor: the rule, MCP server and hook are already wired. No copy-pasting, no leaving the chat | `demo/.cursor/` |
+
+### The choices that matter, and why
+
+- **The assistant doesn't have to remember to look avatars up.** An MCP server alone only adds tools the model may or may not call. So a prompt hook sends every message to the server, and the server's answer (the chosen avatar's full profile) is added to the agent's context before it replies. The MCP tools are there for the cases the hook doesn't cover (listing, reading, creating).
+- **Routing is a server decision, not the chat model's.** The hook sends the user's message exactly as written, so no model paraphrases it into a routing query. A small local model answers multiple-choice questions in about 75 ms, and the behaviour a user wants ("switch rarely") is a threshold in code (`AVATARS_SWITCH_MARGIN`), so it can be tested and tuned. Details and measured accuracy are in [How the avatar is chosen](#how-the-avatar-is-chosen-selector).
+- **An avatar is more than a persona line.** It has a routing signal (`when_to_use`), a stance, a voice, what it cares about and, most distinctive, what it **ignores**, plus an `influence` level for how far it may reshape an answer. The five starters are deliberately far apart so the difference shows in a single answer. See [What an avatar is](#what-an-avatar-is).
+- **A saved avatar is a standing instruction to the agent, so saving is guarded.** Every new avatar is checked for near-copies and reviewed by Claude for unsafe instructions. If the review can't run, the save is refused rather than let through. See [Guardrails](#guardrails-on-saving-avatars-guardrails).
+- **Users are pretend.** A name, no password, one library each, so the multi-user shape is visible without building authentication. See [Users (pretend)](#users-pretend).
+- **What I left out on purpose** (deleting, versioning, server-side drafting, real auth) is listed in [What I left out](#what-i-left-out-on-purpose).
+
+### How to run it and check it
+
+You need [uv](https://docs.astral.sh/uv/) and Node 20 or later. Cursor is needed only for the agent part. Pick how far to go:
+
+| Level | Commands | What you can check | Cost |
+|---|---|---|---|
+| **1. Tests** | `make setup` then `make test` | The store, API, MCP server, hook, routing logic and UI build. 129 pass; 11 are skipped on purpose, because they need a live Kev or live Claude | A few minutes |
+| **2. The UI** | `make setup` then `make run`, open http://localhost:8000 | Create, view, edit and compare avatars; users; the exact agent prompt | No model needed. Saving an avatar needs Claude Code logged in, or `echo "AVATARS_GUARDRAILS=off" >> .env` |
+| **3. The assistant** | Level 2, plus `make decider-setup` (once, downloads ~1.7 GB), then `make up`. Open the `demo/` folder in Cursor and enable the `avatars` MCP server (3 tools) | Avatar picked for every message, staying through follow-ups, switching, pinning by name, creating a new one | The model download |
+
+`make up` runs the API and Kev together in one terminal (Ctrl+C stops both). Claude Code works as well: `cd demo && claude`.
+
+Then try the prompts in [Things to try](#things-to-try). A good five-minute path:
+
+1. "Is the login in shop/auth.py safe?" announces 🛡️ Security Reviewer.
+2. "ok, and are the tests fine for that?" stays on it, without announcing again.
+3. "Use Boris. The bulk discount in shop/cart.py sometimes doesn't apply" is a pin: the next message stays on Boris.
+4. "Write a haiku celebrating our release" finds no fit and offers to create one; "yes, save it" makes it appear in the UI marked *created by your agent*.
+
+### Known limits (so nothing surprises you)
+
+- **Cursor's hook context is undocumented.** Claude Code documents context injection from a prompt hook. Cursor's `beforeSubmitPrompt` officially only returns `continue` and `user_message`; recent versions also accept `additional_context`, but a version that ignores it gives the agent no avatar block, and it answers plainly. The Claude Code path is the documented one.
+- **Without `make decider`, the agent gets no avatar.** The hook reports why on every message and never blocks the prompt. The UI and the MCP tools still work.
+- **The router is not perfect.** Near-tied cases can go either way, and an off-topic request in the middle of a coding conversation can stay on the current avatar. Measured numbers are in the selector section.
+- **Guardrails need Claude Code on your machine**, or the `AVATARS_GUARDRAILS=off` switch above. That switch exists only so the project runs on any laptop; a real product would call the Anthropic API with its own key.
+
 ## Run it on a laptop
 
 You need [uv](https://docs.astral.sh/uv/), Node 20 or later, and Cursor (Claude Code is optional).
@@ -19,7 +66,7 @@ make test    # Python tests, plus a type-check, build and lint of the UI
 
 The first run creates `data/avatars.db` and seeds it with five starter avatars. `make reset-db` puts it back to that state.
 
-While you use the coding agent, keep `make run` and `make decider` (see [The avatar router](#the-avatar-router-kev)) running: the agent's prompt hook asks the server for the avatar on every message.
+While you use the coding agent, keep `make run` and `make decider` (see [The avatar router](#the-avatar-router-kev)) running, or run both in one terminal with `make up`: the agent's prompt hook asks the server for the avatar on every message.
 
 ### Guardrails on new avatars (needs Claude Code, or turn them off)
 

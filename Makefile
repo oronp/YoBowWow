@@ -1,4 +1,4 @@
-.PHONY: setup run dev test reset-db decider-setup decider
+.PHONY: setup run dev test reset-db decider-setup decider up
 
 setup:  ## install Python + web dependencies and build the UI
 	uv sync
@@ -27,3 +27,6 @@ decider-setup:  ## one time: clone Kev (tag kev-1.0) into .kev/ and download Kev
 
 decider:  ## serve Kev-0.8B on http://127.0.0.1:8008 for /api/resolve (Ctrl+C stops it)
 	cd $(KEV_DIR) && uv run --extra serve python -m kev.serve --run $(KEV_MODEL) --port 8008
+
+up:  ## API + UI on :8000 and Kev on :8008 together (Ctrl+C stops both)
+	$(MAKE) -j2 run decider
