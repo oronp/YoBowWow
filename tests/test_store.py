@@ -20,7 +20,7 @@ NEW = dict(
 def test_first_use_seeds_the_library():
     slugs = [a.slug for a in repo.list_avatars()]
     assert slugs == [a.slug for a in load_seed()]
-    assert len(slugs) == 4
+    assert len(slugs) == 5
     assert all(a.origin == "seed" for a in repo.list_avatars())
 
 
@@ -28,7 +28,7 @@ def test_seeding_is_idempotent():
     for _ in range(3):
         with connect():
             pass
-    assert len(repo.list_avatars()) == 4
+    assert len(repo.list_avatars()) == 5
 
 
 def test_create_derives_slug_and_sets_origin():
@@ -46,8 +46,8 @@ def test_slug_is_unique():
 
 
 def test_update_is_partial_and_keeps_identity():
-    before = repo.get_avatar("rubber-duck")
-    after = repo.update_avatar("rubber-duck", AvatarUpdate(voice="Only questions.", ignores=[]))
+    before = repo.get_avatar("boris")
+    after = repo.update_avatar("boris", AvatarUpdate(voice="Only questions.", ignores=[]))
     assert after.voice == "Only questions."
     assert after.ignores == []
     assert after.stance == before.stance
