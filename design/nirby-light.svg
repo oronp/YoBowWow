@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="16 19 245 245" role="img" aria-labelledby="nirby-light-title">
+  <title id="nirby-light-title">Nirby yellow mascot</title>
+  <defs>
+    <linearGradient id="nirby-light-body-fill" x1="90" y1="62" x2="140" y2="251" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE8A2"/>
+      <stop offset=".57" stop-color="#FFDA72"/>
+      <stop offset="1" stop-color="#FFC429"/>
+    </linearGradient>
+    <linearGradient id="nirby-light-front-fill" x1="130" y1="70" x2="151" y2="236" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE8A6"/>
+      <stop offset=".55" stop-color="#FFE294"/>
+      <stop offset="1" stop-color="#FFD770"/>
+    </linearGradient>
+    <linearGradient id="nirby-light-ray-fill" x1="193" y1="30" x2="224" y2="98" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFE16C"/>
+      <stop offset="1" stop-color="#FFCA29"/>
+    </linearGradient>
+  </defs>
+  <g id="nirby-light-mascot">
+    <g id="nirby-light-body">
+      <path id="nirby-light-silhouette" fill="url(#nirby-light-body-fill)" stroke="#0C0817" stroke-width="7.5" stroke-linejoin="round"
+        d="M 124,64
+      C 145,62 173,79 191,101
+      C 204,117 211,132 229,140
+      C 241,146 248,149 245,164
+      C 242,178 229,187 213,190
+      C 217,215 211,243 196,248
+      C 179,254 153,246 138,225
+      C 121,241 100,251 84,249
+      C 62,246 56,229 73,199
+      C 59,202 43,198 36,189
+      C 27,178 31,168 45,159
+      C 64,146 73,134 83,105
+      C 92,79 106,65 124,64 Z"/>
+      <path id="nirby-light-front" fill="url(#nirby-light-front-fill)"
+        d="M 113,72
+      C 138,61 169,83 189,104
+      C 202,119 212,135 229,144
+      C 241,151 243,155 241,162
+      C 237,171 225,173 207,174
+      C 210,194 204,224 197,230
+      C 183,236 168,224 155,201
+      C 144,220 127,228 110,231
+      C 91,236 88,220 96,199
+      C 104,178 97,182 86,180
+      C 73,178 75,167 84,154
+      C 99,132 101,104 104,88
+      C 106,80 108,76 113,72 Z"/>
+      <path id="nirby-light-highlight" fill="#FFF8CF" opacity=".85"
+        d="M 94,94 C 105,75 116,68 130,69
+      C 155,71 182,91 198,114
+      C 180,93 154,77 130,74
+      C 114,72 102,80 94,94 Z"/>
+      <g id="nirby-light-creases" fill="#0C0817">
+        <path id="nirby-light-arm-left-crease" d="M 73,195 C 81,193 82,198 77,200 L 68,203 Z"/>
+        <path id="nirby-light-arm-right-crease" d="M 209,173 C 208,169 213,168 215,173 C 217,180 217,187 218,195 L 211,195 C 211,187 210,179 209,173 Z"/>
+        <path id="nirby-light-leg-crease" d="M 135,223 C 141,216 147,208 152,199 C 154,196 158,197 156,201 C 153,211 147,221 142,228 Z"/>
+      </g>
+    </g>
+    <g id="nirby-light-eyes" fill="#090617">
+      <ellipse id="nirby-light-eye-left" cx="140" cy="126" rx="7" ry="12.2" transform="rotate(-17 140 126)"/>
+      <ellipse id="nirby-light-eye-right" cx="169" cy="118" rx="7" ry="12.3" transform="rotate(-19 169 118)"/>
+    </g>
+    <g id="nirby-light-cheeks" fill="#FFBD0A">
+      <ellipse id="nirby-light-cheek-left" cx="119" cy="149.5" rx="15" ry="9.2" transform="rotate(-16 119 149.5)"/>
+      <ellipse id="nirby-light-cheek-right" cx="188.5" cy="136.5" rx="13.2" ry="8.7" transform="rotate(-16 188.5 136.5)"/>
+    </g>
+  </g>
+  <g id="nirby-light-rays" fill="url(#nirby-light-ray-fill)">
+    <path id="nirby-light-ray-1" d="M 183,61 L 189,38 C 190,33 195,31 199,33 C 203,35 205,39 203,44 L 194,66 C 192,71 189,72 186,70 C 183,69 181,65 183,61 Z"/>
+    <path id="nirby-light-ray-2" d="M 202,72 L 220,54 C 224,50 229,51 232,54 C 235,58 233,62 230,65 L 209,80 C 205,83 202,82 200,80 C 198,78 199,75 202,72 Z"/>
+    <path id="nirby-light-ray-3" d="M 214,87 L 233,82 C 238,81 242,84 242,88 C 243,92 240,95 235,96 L 215,98 C 211,98 209,96 209,93 C 209,90 211,88 214,87 Z"/>
+  </g>
+</svg>
