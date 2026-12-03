@@ -7,19 +7,16 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import ValidationError
 
 import guardrails
-import selector
 from avatar_store import AvatarCreate, AvatarExistsError, repo
 from avatar_store.identity import agent_user
 from avatar_store.render import render_index, render_profile
 from guardrails import GuardrailError
-from selector import Resolution
 
 INSTRUCTIONS = """\
 Avatar library of the user this agent works as: the shared starter avatars plus that user's own.
 An avatar is a stance: how to see a problem, how to speak, what to care about and what to ignore.
-Answer the user as the avatar that fits.
-- resolve_avatar: call it before answering every message. It picks the avatar (and returns its profile),
-  says when none fits, or returns 'fallback' so you pick from the index yourself.
+The prompt hook picks the avatar for every message and puts it in your context (<avatar> or
+<avatar-none>); answer as that avatar.
 - list_avatars: slug + one-line 'when to use' for every avatar.
 - get_avatar: the full profile of one avatar.
 - create_avatar: only after the user explicitly agreed in chat to save a new avatar."""
@@ -39,26 +36,6 @@ def _user() -> str:
     try:
         return agent_user()
     except ValueError as exc:
-        raise ToolError(str(exc)) from exc
-
-
-@mcp.tool()
-def resolve_avatar(message: str, current_slug: str | None = None, pinned: bool = False) -> Resolution:
-    """Pick the avatar for the user's message. Call this before answering every message.
-
-    Args:
-        message: The user's message, as they wrote it.
-        current_slug: The avatar you are answering as in this conversation, if any.
-        pinned: True if the user named that avatar ("use Boris"): it is kept without scoring.
-
-    Returns one of:
-        use: answer as 'slug', following 'profile'. Announce it if 'switched' is true or it is the first one.
-        none_fits: no avatar fits. Follow 'next' (offer once to create one with the create-avatar skill).
-        fallback: the router is unavailable. Pick from 'index' yourself with the avatar rules.
-    """
-    try:
-        return selector.resolve(message, current_slug, pinned, user=_user())
-    except ValueError as exc:  # UnknownAvatarError, or pinned without current_slug
         raise ToolError(str(exc)) from exc
 
 

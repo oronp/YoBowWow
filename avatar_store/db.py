@@ -1,4 +1,4 @@
-"""SQLite connection and schema. One file: avatars, and the (pretend) users who own them."""
+"""SQLite connection and schema. One file: avatars, the (pretend) users who own them, and agent sessions."""
 
 import os
 import sqlite3
@@ -35,6 +35,18 @@ CREATE TABLE IF NOT EXISTS avatars (
 )
 """
 
+SESSIONS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS sessions (
+    username        TEXT NOT NULL,
+    session_id      TEXT NOT NULL,  -- Claude Code session_id / Cursor conversation_id
+    current_slug    TEXT,           -- the avatar this conversation answers as; NULL: none yet
+    pinned          INTEGER NOT NULL DEFAULT 0,
+    recent_messages TEXT NOT NULL DEFAULT '[]',  -- JSON array: the last user messages, oldest first
+    updated_at      TEXT NOT NULL,
+    PRIMARY KEY (username, session_id)
+)
+"""
+
 
 def db_path() -> Path:
     """The DB file every consumer uses. AVATARS_DB overrides it (tests, custom setups)."""
@@ -52,6 +64,7 @@ def connect() -> Iterator[sqlite3.Connection]:
         conn.execute("PRAGMA journal_mode=WAL")  # UI writes while MCP/hook read
         conn.execute(USERS_SCHEMA)
         conn.execute(SCHEMA)
+        conn.execute(SESSIONS_SCHEMA)
         _add_owner_column(conn)
         _seed_if_empty(conn)
         yield conn

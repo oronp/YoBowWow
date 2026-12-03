@@ -25,5 +25,5 @@ decider-setup:  ## one time: clone Kev (tag kev-1.0) into .kev/ and download Kev
 	cd $(KEV_DIR) && uv sync --extra serve
 	cd $(KEV_DIR) && uv run python -c "from huggingface_hub import snapshot_download as s; s('Qwen/Qwen3.5-0.8B-Base'); s('jaredpalmer/kev-0.8b', revision='v1.0')"
 
-decider:  ## serve Kev-0.8B on http://127.0.0.1:8008 for resolve_avatar (Ctrl+C stops it)
+decider:  ## serve Kev-0.8B on http://127.0.0.1:8008 for /api/resolve (Ctrl+C stops it)
 	cd $(KEV_DIR) && uv run --extra serve python -m kev.serve --run $(KEV_MODEL) --port 8008

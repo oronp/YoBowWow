@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Prompt hook: puts the avatar index in the agent's context ahead of every user message.
+"""Prompt hook: asks the avatar server which avatar answers this message, and puts its answer in context.
 
+The hook sends the user's message exactly as submitted (`prompt` on stdin) and the conversation id to
+POST /api/resolve. The server keeps the conversation's recent messages and current avatar, picks the
+avatar and returns the text to add:
 Claude Code (UserPromptSubmit): plain text on stdout is added to the context.
-Cursor (beforeSubmitPrompt): stdout must be JSON; the index goes in "additional_context".
+Cursor (beforeSubmitPrompt): stdout must be JSON; the text goes in "additional_context".
 
-The hook must never block a prompt: on any error it exits 0 with nothing to add.
+The hook never blocks a prompt. When the server can't answer (not running, or its Kev router is down),
+it says why on stderr and exits 1, a non-blocking error in Claude Code: the prompt goes on with no avatar.
+Cursor still gets {"continue": true} and exit 0, since what it does with a failing hook isn't documented.
 """
 
 import argparse
@@ -12,11 +17,12 @@ import json
 import os
 import sys
 
-REMINDER = (
-    "Apply the avatar rules: before answering, call resolve_avatar(message, current_slug, pinned) and follow "
-    "its status (use / none_fits / fallback); an avatar the user named stays pinned; announce the avatar only "
-    "on first use or on a switch; if none fits, use the create-avatar skill (offer once, with a draft)."
-)
+DEFAULT_SERVER_URL = "http://127.0.0.1:8000"
+TIMEOUT = 12.0  # seconds; the agent configs give the hook 15
+
+
+class HookError(RuntimeError):
+    """The server gave no avatar for this message."""
 
 
 def detect_format(payload: dict) -> str:
@@ -27,19 +33,45 @@ def detect_format(payload: dict) -> str:
     return "claude"
 
 
-def build_context() -> str:
-    from avatar_store import list_avatars
-    from avatar_store.identity import agent_user
-    from avatar_store.render import render_index
+def server_url() -> str:
+    from avatar_store.settings import setting
 
-    user = agent_user()
-    return (
-        '<avatar-index source="avatars library, refreshed every message">\n'
-        f"Avatars for {user} (slug · name: when to use):\n"
-        f"{render_index(list_avatars(user))}\n\n"
-        f"{REMINDER}\n"
-        "</avatar-index>"
-    )
+    return setting("AVATARS_SERVER_URL", DEFAULT_SERVER_URL).strip().rstrip("/") or DEFAULT_SERVER_URL
+
+
+def fetch_context(payload: dict, post=None) -> str:
+    """Ask the server for this message's avatar; return the text to add. Raises HookError."""
+    import httpx
+
+    from avatar_store.identity import agent_user
+
+    message = payload.get("prompt")
+    if not isinstance(message, str) or not message.strip():
+        raise HookError("the hook input has no prompt")
+    try:
+        user = agent_user()
+    except ValueError as exc:
+        raise HookError(str(exc)) from exc
+    url = server_url() + "/api/resolve"
+    body = {"message": message, "session_id": payload.get("session_id") or payload.get("conversation_id")}
+    try:
+        response = (post or httpx.post)(url, json=body, headers={"X-Avatar-User": user}, timeout=TIMEOUT)
+    except httpx.HTTPError as exc:
+        raise HookError(f"the avatar server at {url} did not answer ({type(exc).__name__}). Start it with `make run`.") from exc
+    if response.status_code != 200:
+        hint = " Is Kev running (`make decider`)?" if response.status_code == 503 else ""
+        raise HookError(f"the avatar server answered {response.status_code}: {_detail(response)}{hint}")
+    try:
+        return response.json()["context"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HookError(f"unexpected answer from the avatar server ({type(exc).__name__}: {exc})") from exc
+
+
+def _detail(response) -> str:
+    try:
+        return str(response.json()["detail"])
+    except (ValueError, KeyError, TypeError):
+        return response.text[:200]
 
 
 def main() -> int:
@@ -52,22 +84,26 @@ def main() -> int:
         payload = json.loads(raw) if raw.strip() else {}
     except (OSError, ValueError):
         payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
     fmt = detect_format(payload) if args.format == "auto" else args.format
 
     try:
-        context = build_context()
+        context, error = fetch_context(payload), None
     except Exception as exc:  # never block the user's prompt
-        print(f"avatar hook: skipped ({exc})", file=sys.stderr)
-        context = ""
+        context, error = "", str(exc)
+    if error:
+        print(f"avatar hook: no avatar for this message: {error}", file=sys.stderr)
 
     if fmt == "cursor":
         out = {"continue": True}
         if context:
             out["additional_context"] = context
         print(json.dumps(out, ensure_ascii=False))
-    elif context:
+        return 0
+    if context:
         print(context)
-    return 0
+    return 1 if error else 0
 
 
 if __name__ == "__main__":

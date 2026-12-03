@@ -109,3 +109,27 @@ def test_agent_user_is_reported(client, monkeypatch):
     monkeypatch.setenv("AVATARS_USER", "Bad Name")
     body = client.get("/api/agent").json()
     assert body["user"] is None and "AVATARS_USER" in body["error"]
+
+
+# --- routing for the prompt hook ---
+
+
+def test_resolve_needs_a_user(client):
+    assert client.post("/api/resolve", json={"message": "hi"}).status_code == 401
+
+
+def test_resolve_pinned_message_needs_no_router(client):
+    res = client.post("/api/resolve", json={"message": "As Boris: add a button", "session_id": "s1"}, headers=ALICE)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["status"] == "use" and body["slug"] == "boris"
+    assert body["context"].startswith('<avatar slug="boris"')
+
+
+def test_resolve_without_a_router_is_503(client):
+    res = client.post("/api/resolve", json={"message": "add a button", "session_id": "s1"}, headers=ALICE)
+    assert res.status_code == 503 and "not configured" in res.json()["detail"]
+
+
+def test_resolve_rejects_an_empty_message(client):
+    assert client.post("/api/resolve", json={"message": ""}, headers=ALICE).status_code == 422
